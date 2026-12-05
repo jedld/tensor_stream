@@ -269,7 +269,7 @@ RSpec.describe TensorStream::Tensor do
       f3 = 1.0 * a
       f4 = 1.0 % a
       expect(f.run).to eql(3.0)
-      expect(f1.run).to eql(2.0)
+      expect(f1.run).to eql(0.5)
       expect(f2.run).to eql(-1.0)
       expect(f3.run).to eql(2.0)
       expect(f4.run).to eql(1.0)

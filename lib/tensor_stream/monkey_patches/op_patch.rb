@@ -39,7 +39,7 @@ module TensorStream
 
     def /(other)
       if other.is_a?(TensorStream::Tensor)
-        TensorStream.convert_to_tensor(self, dtype: other.data_type) * other
+        TensorStream.convert_to_tensor(self, dtype: other.data_type) / other
       else
         _tensor_stream_div_orig(other)
       end
