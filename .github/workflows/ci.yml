@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install system dependencies (jpeg gem headers)
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libjpeg-dev
+      - name: Numo build flags (GCC 14 / C23 strictness)
+        run: bundle config set build.numo-narray "--with-cflags=-std=gnu17"
       - name: Set up Ruby ${{ matrix.ruby }}
         uses: ruby/setup-ruby@v1
         with:

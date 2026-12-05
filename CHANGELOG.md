@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ops ~3x, dense training step ~2x; see bench/math_bench.rb)
 - [TESTS] - Numerical gradient check suite validating analytic gradients
   against central differences (17 ops)
-- [DEPENDENCY] - `numo-narray` added as an MRI runtime dependency (optional:
-  the evaluator falls back to the pure ruby path when it is unavailable)
+- [DEPENDENCY] - `numo-narray` supported as an optional accelerator gem for
+  the ruby evaluator fast path (pure ruby fallback when absent)
 
 ## [1.0.10] - 2026-12-06
 - [BUG FIX] - Fix Ruby 3+ keyword argument separation error in `cons`/`i_cons` op helpers (cause of the majority of spec failures)

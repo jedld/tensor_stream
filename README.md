@@ -49,6 +49,18 @@ Note: the `jpeg` runtime dependency compiles a native extension and needs the
 libjpeg headers installed (Debian/Ubuntu: `sudo apt-get install libjpeg-dev`,
 Fedora: `sudo dnf install libjpeg-turbo-devel`, macOS: `brew install jpeg`).
 
+For a large speedup on MRI (flat typed buffers via Numo::NArray for elementwise
+ops and matmul, ~3-70x depending on the op), add:
+
+```ruby
+gem 'numo-narray'
+```
+
+TensorStream detects it automatically and falls back to pure ruby when absent.
+On GCC 14+ toolchains, numo-narray 0.9.2.1 needs a legacy C dialect to compile:
+
+    bundle config set build.numo-narray "--with-cflags=-std=gnu17"
+
 And then execute:
 
     $ bundle

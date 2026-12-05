@@ -42,8 +42,11 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "rubocop"
   if RUBY_ENGINE == "ruby"
     spec.add_development_dependency "pry-byebug"
+    # numo-narray powers the buffer fast path in the ruby evaluator. It is
+    # not a hard dependency: the evaluator falls back to pure ruby when it
+    # is missing. On GCC 14+ it needs: bundle config set build.numo-narray "--with-cflags=-std=gnu17"
+    spec.add_development_dependency "numo-narray"
     spec.add_dependency "jpeg"
-    spec.add_dependency "numo-narray"
   end
   # tensor_stream-opencl is intentionally not a dependency here: the published
   # gem pins tensor_stream = 1.0.7 which conflicts with this gemspec. Install
