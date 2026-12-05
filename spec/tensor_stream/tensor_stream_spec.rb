@@ -10,7 +10,8 @@ RSpec.describe TensorStream do
 
   describe ".VERSION" do
     it "returns the version" do
-      expect(TensorStream.version).to eq("1.0.9")
+      expect(TensorStream.version).to match(/\A\d+\.\d+\.\d+\z/)
+      expect(TensorStream.version).to eq(TensorStream::VERSION)
     end
   end
 

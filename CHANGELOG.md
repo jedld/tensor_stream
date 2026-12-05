@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.10] - 2026-12-06
 - [BUG FIX] - Fix Ruby 3+ keyword argument separation error in `cons`/`i_cons` op helpers (cause of the majority of spec failures)
 - [BUG FIX] - Fix YAML graph loading on Psych 4+ (`YAML.safe_load` keyword arguments)
 - [BUG FIX] - Opt-in arithmetic monkey patch: `x / tensor` performed multiplication instead of division (`monkey_patches/op_patch.rb`)
