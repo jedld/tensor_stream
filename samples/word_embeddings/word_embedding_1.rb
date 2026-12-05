@@ -36,8 +36,8 @@ else
   puts "Embeddings already downloaded."
 end
 
-if !File.exists?(UNZIP_FOLDER)
-  if !File.exists?(ZIP_FILE) && !File.exists?(ZIP_FILE_ALT)
+if !File.exist?(UNZIP_FOLDER)
+  if !File.exist?(ZIP_FILE) && !File.exist?(ZIP_FILE_ALT)
     ZIP_FILE = ZIP_FILE_ALT
   end
   FileUtils.mkdir_p(UNZIP_FOLDER)

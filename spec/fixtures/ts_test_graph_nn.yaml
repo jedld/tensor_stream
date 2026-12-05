@@ -6,7 +6,7 @@
   :attrs:
     :data_type: :float64
     :shape:
-    - 
+    -
     - 784
 - :op: placeholder
   :name: Placeholder_2
@@ -15,7 +15,7 @@
   :attrs:
     :data_type: :float64
     :shape:
-    - 
+    -
     - 10
 - :op: const
   :name: Const
@@ -4051,7 +4051,7 @@
     :use_nesterov: true
 - :op: flow_group
   :name: momentum/flow_group
-  :data_type: 
+  :data_type:
   :inputs:
   - momentum/update_variable_v2/apply_momentum
   - momentum/update_variable_v2_1/apply_momentum
@@ -4316,7 +4316,7 @@
     :var_name: variable_v2_5/momentum
 - :op: flow_group
   :name: "/flow_group"
-  :data_type: 
+  :data_type:
   :inputs:
   - assign_1
   - assign_3

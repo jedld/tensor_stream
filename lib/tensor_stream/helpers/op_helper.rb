@@ -33,11 +33,11 @@ module TensorStream
     end
 
     def cons(value, options = {})
-      TensorStream.constant(value, options)
+      TensorStream.constant(value, **options)
     end
 
     def i_cons(value, options = {})
-      TensorStream.constant(value, options.merge(internal: true))
+      TensorStream.constant(value, **options.merge(internal: true))
     end
 
     def shape_eval(input, output_type = :int32)

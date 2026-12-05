@@ -2,7 +2,7 @@
 module TensorStream
   # Class that defines all available ops supported by TensorStream
   module Ops
-    if File.exists?(File.join(__dir__, 'generated_stub', 'ops.rb'))
+    if File.exist?(File.join(__dir__, 'generated_stub', 'ops.rb'))
       require 'tensor_stream/generated_stub/ops'
       include TensorStream::OpStub
     end

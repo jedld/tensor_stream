@@ -5,14 +5,14 @@
   :inputs: []
   :attrs:
     :data_type: :float32
-    :shape: 
+    :shape:
 - :op: placeholder
-  :name: Y
+  :name: "Y"
   :data_type: :float32
   :inputs: []
   :attrs:
     :data_type: :float32
-    :shape: 
+    :shape:
 - :op: const
   :name: Const
   :data_type: :float32
@@ -62,7 +62,7 @@
   :data_type: :float32
   :inputs:
   - add
-  - Y
+  - "Y"
   :attrs: {}
 - :op: const
   :name: Const_2
@@ -611,7 +611,7 @@
   :name: gradient_wrt_variable_v2/sub_grad/sub/shape_y
   :data_type: :int32
   :inputs:
-  - Y
+  - "Y"
   :attrs:
     :name: sub/shape_y
     :out_type: :int32
@@ -1347,7 +1347,7 @@
   :name: gradient_wrt_variable_v2_1/sub_grad/sub/shape_y
   :data_type: :int32
   :inputs:
-  - Y
+  - "Y"
   :attrs:
     :name: sub/shape_y
     :out_type: :int32
@@ -1539,7 +1539,7 @@
     :internal: true
 - :op: flow_group
   :name: GradientDescent/flow_group
-  :data_type: 
+  :data_type:
   :inputs:
   - GradientDescent/update_variable_v2/apply_gradient_descent
   - GradientDescent/update_variable_v2_1/apply_gradient_descent
@@ -1574,7 +1574,7 @@
     :var_name: bias
 - :op: flow_group
   :name: "/flow_group"
-  :data_type: 
+  :data_type:
   :inputs:
   - assign_1
   - assign_3

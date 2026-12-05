@@ -56,7 +56,7 @@ module TensorStream
           filename = inputs.shift
           tensor_names = inputs
 
-          input_dump = YAML.safe_load(File.read(filename), [Symbol])
+          input_dump = YAML.safe_load(File.read(filename), permitted_classes: [Symbol])
           vars = tensor.graph.get_collection(GraphKeys::GLOBAL_VARIABLES)
           vars.select! { |v| input_dump["variables"].key?(v.name) && tensor_names.include?(v.name) }
           vars.each do |variable|

@@ -67,7 +67,7 @@
   :inputs: []
   :attrs:
     :data_type: :float32
-    :shape: 
+    :shape:
 - :op: const
   :name: Const_5
   :data_type: :string
