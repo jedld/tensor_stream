@@ -8,5 +8,6 @@ bundle config set build.numo-narray "--with-cflags=-std=gnu17"
 
 bundle install || {
   echo "numo-narray failed to build; continuing without it (pure ruby evaluator path)"
-  BUNDLE_WITHOUT=numo bundle install
+  bundle config set --local without 'numo'
+  bundle install
 }
