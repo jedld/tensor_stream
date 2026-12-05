@@ -23,11 +23,11 @@ jobs:
       - name: Install gems
         run: |
           # numo-narray 0.9.2.1 needs a legacy C dialect on GCC 14+ runners
-          bundle config set build.numo-narray "--with-cflags=-std=gnu17"
+          bundle config set --local build.numo-narray "--with-cflags=-std=gnu17"
           bundle install --jobs 4 --retry 3 || {
             echo "::warning::numo-narray failed to build on ruby ${{ matrix.ruby }}; running specs without the buffer fast path"
-            bundle config unset build.numo-narray
-            BUNDLE_WITHOUT=numo bundle install --jobs 4 --retry 3
+            bundle config set --local without 'numo'
+            bundle install --jobs 4 --retry 3
           }
       - name: Run specs (OpenCL excluded)
         run: |
