@@ -1,7 +1,8 @@
 AllCops:
-  TargetRubyVersion: 2.2
+  TargetRubyVersion: 3.1
+  NewCops: disable
   Exclude:
-    - samples/*
+    - samples/**/*
     - bin/*
     - spec/**/*
     - tensor_stream.gemspec
@@ -10,14 +11,18 @@ AllCops:
 Naming/AccessorMethodName:
   Exclude:
     - lib/tensor_stream/utils.rb
+    - lib/tensor_stream.rb
+    - lib/tensor_stream/control_flow.rb
+    - lib/tensor_stream/graph.rb
+    - lib/tensor_stream/operation.rb
 
 Style/StringLiterals:
   Enabled: false
 
-Layout/TrailingBlankLines:
+Layout/TrailingEmptyLines:
   Enabled: false
 
-Metrics/LineLength:
+Layout/LineLength:
   Max: 200
 
 Metrics/AbcSize:
@@ -35,20 +40,6 @@ Metrics/CyclomaticComplexity:
 Metrics/BlockLength:
   Exclude:
     - lib/tensor_stream/math_gradients.rb
-
-Naming/AccessorMethodName:
-  Exclude:
-    - lib/tensor_stream.rb
-    - lib/tensor_stream/control_flow.rb
-    - lib/tensor_stream/graph.rb
-    - lib/tensor_stream/operation.rb
-
-Style/Documentation:
-  Exclude:
-    - lib/tensor_stream/version.rb
-    - lib/tensor_stream/trainer.rb
-    - lib/tensor_stream/nn/nn_ops.rb
-    - lib/tensor_stream/evaluator/evaluator.rb
 
 Lint/UnusedMethodArgument:
   Exclude:
@@ -81,10 +72,5 @@ Naming/VariableNumber:
 Style/DoubleNegation:
   Enabled: false
 
-Style/TrailingCommaInHashLiteral:
+Naming/MethodParameterName:
   Enabled: false
-
-Naming/UncommunicativeMethodParamName:
-  Exclude:
-    - lib/tensor_stream/evaluator/ruby_evaluator.rb
-    - lib/tensor_stream/ops.rb

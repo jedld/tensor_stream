@@ -7,6 +7,6 @@ RSpec::Core::RakeTask.new(:spec)
 task default: :spec
 
 RDoc::Task.new do |rdoc|
-  rdoc.main = "README.rdoc"
-  rdoc.rdoc_files.include("README.rdoc", "lib   /*.rb")
+  rdoc.main = "README.md"
+  rdoc.rdoc_files.include("README.md", "lib/**/*.rb")
 end

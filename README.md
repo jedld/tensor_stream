@@ -1,4 +1,4 @@
-[![Gem Version](https://badge.fury.io/rb/tensor_stream.svg)](https://badge.fury.io/rb/tensor_stream)[![Gem Version](https://badge.fury.io/rb/tensor_stream-opencl.svg)](https://badge.fury.io/rb/tensor_stream-opencl)[![CircleCI](https://circleci.com/gh/jedld/tensor_stream.svg?style=svg)](https://circleci.com/gh/jedld/tensor_stream) [![Join the chat at https://gitter.im/tensor_stream/Lobby](https://badges.gitter.im/tensor_stream/Lobby.svg)](https://gitter.im/tensor_stream/Lobby?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
+[![Gem Version](https://badge.fury.io/rb/tensor_stream.svg)](https://badge.fury.io/rb/tensor_stream)[![Gem Version](https://badge.fury.io/rb/tensor_stream-opencl.svg)](https://badge.fury.io/rb/tensor_stream-opencl)[![CI](https://github.com/jedld/tensor_stream/actions/workflows/ci.yml/badge.svg)](https://github.com/jedld/tensor_stream/actions/workflows/ci.yml)
 
 # TensorStream
 
@@ -17,7 +17,7 @@ TensorStream is designed to support various backends with a Pure Ruby and OpenCL
 ## Compatibility
 
 TensorStream comes with a pure ruby and OpenCL implementation out of the box. The pure ruby implementation
-is known to work with most ruby implementations including TruffleRuby, JRuby as well as jit enabled versions of mri (ruby-2.6.0).
+requires Ruby >= 3.1 and is known to work with most ruby implementations including TruffleRuby, JRuby as well as jit enabled versions of mri.
 
 OpenCL is supported only on mri implementations of ruby. This can be enabled by adding OpenCL evaluator gem (Make sure you have OpenCL drivers installed correctly on your system):
 
@@ -33,7 +33,7 @@ require 'tensor_stream/opencl'
 
 OpenCL is basically a requirement for deep learning and image processing tasks as the ruby implementation is too slow even with jit speedups using latest ruby implementations.
 
-OpenCL kernels used by tensorstream can be found at tensor_stream/lib/evaluator/opencl/kernels. These are non specific and should work with any device that supports OpenCL including intel GPUs and CPUs, as well as GPUs from Nvidia and AMD.
+OpenCL kernels used by tensorstream can be found in the tensor_stream-opencl gem (under lib/evaluator/opencl/kernels). These are non specific and should work with any device that supports OpenCL including intel GPUs and CPUs, as well as GPUs from Nvidia and AMD.
 
 ## Installation
 

@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+- [BUG FIX] - Fix Ruby 3+ keyword argument separation error in `cons`/`i_cons` op helpers (cause of the majority of spec failures)
+- [BUG FIX] - Fix YAML graph loading on Psych 4+ (`YAML.safe_load` keyword arguments)
+- [BUG FIX] - Opt-in arithmetic monkey patch: `x / tensor` performed multiplication instead of division (`monkey_patches/op_patch.rb`)
+- [BUG FIX] - Replace removed `File.exists?` with `File.exist?`
+- [DEPENDENCY] - Declare `matrix`, `ostruct` and `base64` as runtime dependencies (removed from the standard library on Ruby >= 3.4)
+- [DEPENDENCY] - Require `concurrent-ruby >= 1.3.2`, update rake to 13, drop `byepry`, `standard` and the `tensor_stream-opencl` dev dependency (it pins tensor_stream 1.0.7)
+- [BUILD] - GitHub Actions CI for Ruby 3.1 - 3.4 (OpenCL specs excluded); remove dead Travis and CircleCI configs
+- [BUILD] - Set `required_ruby_version >= 3.1`; modernize `.rubocop.yml` for RuboCop 1.x
+
+## [1.0.9] - 2020-12-27
+- [BUG FIX] - Fix `assign_sub` and add variable ops to non constant operations
+- [BUG FIX] - Fix Yaml loader and specs
+- [INTERNAL] - Refactor variable storage management
+- [INTERNAL] - Convert placeholder to ops if needed
+
+## [1.0.8] - 2019-06-13
+- [NEW] - Support for jpeg decoding
+- [BUG FIX] - Bug fix for grayscale jpg images
+
 ## [1.0.7] - 2019-04-08
 - [NEW]    - Support for nn.embedding_lookup
 - [NEW]    - l2_normalize, dynamic_partition

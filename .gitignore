@@ -10,6 +10,7 @@
 /embeddings/
 *.gem
 samples/.ipynb_checkpoints/
+*~
 
 # rspec failure tracking
 .rspec_status
