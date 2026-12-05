@@ -8,6 +8,12 @@ RSpec.describe TensorStream::Yaml do
     TensorStream::Pbtext.new
   end
 
+  # compare parsed yaml so tests don't depend on the psych version's
+  # exact output formatting (quoting, trailing whitespace)
+  def yaml_data(str)
+    YAML.safe_load(str, permitted_classes: [Symbol], aliases: true)
+  end
+
   before do
     tf.reset_default_graph
   end
@@ -27,7 +33,7 @@ RSpec.describe TensorStream::Yaml do
     tf.train.write_graph(tf.get_default_graph, "/tmp", "ts_test_graph_simple.yaml", serializer: described_class)
     expected_content = File.read(File.join("spec", "fixtures", "ts_test_graph_simple.yaml"))
     test_content = File.read(File.join("/tmp", "ts_test_graph_simple.yaml"))
-    expect(test_content).to eq(expected_content)
+    expect(yaml_data(test_content)).to eq(yaml_data(expected_content))
   end
 
   context "neural net test save test" do
@@ -89,7 +95,7 @@ RSpec.describe TensorStream::Yaml do
 
       actual_model = tf.train.write_graph(tf.get_default_graph, "/tmp", "ts_test_graph_nn.yaml", serializer: described_class)
       expected_model = File.read(File.join("spec", "fixtures", "ts_test_graph_nn.yaml"))
-      expect(actual_model).to eq(expected_model)
+      expect(yaml_data(actual_model)).to eq(yaml_data(expected_model))
     end
   end
 
@@ -133,7 +139,7 @@ RSpec.describe TensorStream::Yaml do
       tf.train.write_graph(tf.get_default_graph, "/tmp", "ts_test_graph_lg.yaml", serializer: described_class)
       saved_model = File.read(File.join("/tmp", "ts_test_graph_lg.yaml"))
       expected_model = File.read(File.join("spec", "fixtures", "ts_test_graph_lg.yaml"))
-      expect(saved_model).to eq(expected_model)
+      expect(yaml_data(saved_model)).to eq(yaml_data(expected_model))
     end
 
     specify "restore" do

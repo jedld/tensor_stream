@@ -7,6 +7,12 @@ RSpec.shared_examples "freezer ops" do
   let(:freezer) { TensorStream::Freezer.new }
   let(:output_file_location) { "/tmp/lg_model_freezed.yaml" }
 
+  # compare parsed yaml so tests don't depend on the psych version's
+  # exact output formatting (quoting, trailing whitespace)
+  def yaml_data(str)
+    YAML.safe_load(str, permitted_classes: [Symbol], aliases: true)
+  end
+
   before do
     File.delete(output_file_location) if File.exist?(output_file_location)
   end
@@ -24,7 +30,7 @@ RSpec.shared_examples "freezer ops" do
     y1 = freezer.convert(sess, checkpoint_file, output_file_location)
     actual = File.read(output_file_location)
     expected = File.read(File.join("spec", "fixtures", "lg_model_freezed.yaml"))
-    expect(actual).to eq(expected)
+    expect(yaml_data(actual)).to eq(yaml_data(expected))
 
     # check if model works
     target_graph = TensorStream::YamlLoader.new.load_from_file(output_file_location)
