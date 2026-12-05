@@ -16,12 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install system dependencies (jpeg gem headers)
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libjpeg-dev
-      - name: Numo build flags (GCC 14 / C23 strictness)
-        run: bundle config set build.numo-narray "--with-cflags=-std=gnu17"
       - name: Set up Ruby ${{ matrix.ruby }}
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
-          bundler-cache: true
+      - name: Install gems
+        run: |
+          # numo-narray 0.9.2.1 needs a legacy C dialect on GCC 14+ runners
+          bundle config set build.numo-narray "--with-cflags=-std=gnu17"
+          bundle install --jobs 4 --retry 3
       - name: Run specs (OpenCL excluded)
         run: bundle exec rspec --exclude-pattern "spec/tensor_stream/evaluators/opencl_*"
