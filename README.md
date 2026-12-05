@@ -45,6 +45,10 @@ Add this line to your application's Gemfile:
 gem 'tensor_stream'
 ```
 
+Note: the `jpeg` runtime dependency compiles a native extension and needs the
+libjpeg headers installed (Debian/Ubuntu: `sudo apt-get install libjpeg-dev`,
+Fedora: `sudo dnf install libjpeg-turbo-devel`, macOS: `brew install jpeg`).
+
 And then execute:
 
     $ bundle
