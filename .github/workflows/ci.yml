@@ -24,6 +24,12 @@ jobs:
         run: |
           # numo-narray 0.9.2.1 needs a legacy C dialect on GCC 14+ runners
           bundle config set build.numo-narray "--with-cflags=-std=gnu17"
-          bundle install --jobs 4 --retry 3
+          bundle install --jobs 4 --retry 3 || {
+            echo "::warning::numo-narray failed to build on ruby ${{ matrix.ruby }}; running specs without the buffer fast path"
+            bundle config unset build.numo-narray
+            BUNDLE_WITHOUT=numo bundle install --jobs 4 --retry 3
+          }
       - name: Run specs (OpenCL excluded)
-        run: bundle exec rspec --exclude-pattern "spec/tensor_stream/evaluators/opencl_*"
+        run: |
+          bundle exec ruby -e 'require "numo/narray"; puts "numo fast path: ON"' 2>/dev/null || echo "numo fast path: OFF (pure ruby)"
+          bundle exec rspec --exclude-pattern "spec/tensor_stream/evaluators/opencl_*"

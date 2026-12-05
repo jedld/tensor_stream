@@ -6,4 +6,7 @@ set -vx
 # numo-narray (optional evaluator fast path) needs a legacy C dialect on GCC 14+
 bundle config set build.numo-narray "--with-cflags=-std=gnu17"
 
-bundle install
+bundle install || {
+  echo "numo-narray failed to build; continuing without it (pure ruby evaluator path)"
+  BUNDLE_WITHOUT=numo bundle install
+}
