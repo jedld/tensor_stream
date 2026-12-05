@@ -3,19 +3,19 @@ module TensorStream
     def self.included(klass)
       klass.class_eval do
         register_op :tanh, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.tanh(t) }
+          call_op(inputs[0], context, :tanh) { |t, _b| Math.tanh(t) }
         end
 
         register_op :tan, no_eval: true do |context, tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.tan(t) }
+          call_op(inputs[0], context, :tan) { |t, _b| Math.tan(t) }
         end
 
         register_op :atan, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.atan(t) }
+          call_op(inputs[0], context, :atan) { |t, _b| Math.atan(t) }
         end
 
         register_op :sin, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.sin(t) }
+          call_op(inputs[0], context, :sin) { |t, _b| Math.sin(t) }
         end
 
         register_op :add, no_eval: true do |context, tensor, inputs|
@@ -98,15 +98,15 @@ module TensorStream
         end
 
         register_op :asin, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.asin(t) }
+          call_op(inputs[0], context, :asin) { |t, _b| Math.asin(t) }
         end
 
         register_op :acos, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.acos(t) }
+          call_op(inputs[0], context, :acos) { |t, _b| Math.acos(t) }
         end
 
         register_op :cos, no_eval: true do |context, tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.cos(t) }
+          call_op(inputs[0], context, :cos) { |t, _b| Math.cos(t) }
         end
 
         register_op :log1p, no_eval: true do |context, _tensor, inputs|
@@ -114,23 +114,23 @@ module TensorStream
         end
 
         register_op :log, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| t < 0 ? Float::NAN : Math.log(t) }
+          call_op(inputs[0], context, :log) { |t, _b| t < 0 ? Float::NAN : Math.log(t) }
         end
 
         register_op :exp, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.exp(t) }
+          call_op(inputs[0], context, :exp) { |t, _b| Math.exp(t) }
         end
 
         register_op :sigmoid, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| sigmoid(t) }
+          call_op(inputs[0], context, :sigmoid) { |t, _b| sigmoid(t) }
         end
 
         register_op :sqrt, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| Math.sqrt(t) }
+          call_op(inputs[0], context, :sqrt) { |t, _b| Math.sqrt(t) }
         end
 
         register_op :rsqrt, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b|  1 / Math.sqrt(t) }
+          call_op(inputs[0], context, :rsqrt) { |t, _b|  1 / Math.sqrt(t) }
         end
 
         register_op :rsqrt_grad, no_eval: true do |context, tensor, inputs|
@@ -139,19 +139,19 @@ module TensorStream
         end
 
         register_op :floor, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| t.floor }
+          call_op(inputs[0], context, :floor) { |t, _b| t.floor }
         end
 
         register_op :ceil, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| t.ceil }
+          call_op(inputs[0], context, :ceil) { |t, _b| t.ceil }
         end
 
         register_op :square, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| t * t }
+          call_op(inputs[0], context, :square) { |t, _b| t * t }
         end
 
         register_op :reciprocal, no_eval: true do |context, _tensor, inputs|
-          call_op(inputs[0], context) { |t, _b| 1 / t }
+          call_op(inputs[0], context, :reciprocal) { |t, _b| 1 / t }
         end
 
         register_op %i[neg negate], no_eval: true do |context, tensor, inputs|
@@ -301,6 +301,9 @@ module TensorStream
           m_a = m_a.transpose if tensor.options[:transpose_a]
           m_b = m_b.transpose if tensor.options[:transpose_b]
           raise TensorStream::ValueError, "incompatible shape sizes for matrix multiplication (#{m_a[0].size} != #{m_b.size}) #{shape_eval(m_a)} vs #{shape_eval(m_b)}" if m_a[0].size != m_b.size
+
+          fast = Evaluator::NumoBuffer.matmul(m_a, m_b)
+          return fast if fast
 
           (Matrix[*m_a] * Matrix[*m_b]).to_a
         end

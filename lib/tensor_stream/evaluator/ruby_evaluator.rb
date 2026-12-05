@@ -2,6 +2,7 @@ require "tensor_stream/evaluator/operation_helpers/random_gaussian"
 require "tensor_stream/evaluator/operation_helpers/array_ops_helper"
 require "tensor_stream/evaluator/operation_helpers/math_helper"
 require "tensor_stream/evaluator/base_evaluator"
+require "tensor_stream/evaluator/numo_buffer"
 require "tensor_stream/evaluator/ruby/storage_manager"
 require "tensor_stream/evaluator/ruby/math_ops"
 require "tensor_stream/evaluator/ruby/nn_ops"
@@ -297,12 +298,26 @@ module TensorStream
         end
       end
 
-      def call_op(a, child_context, &block)
+      def call_op(a, child_context, op = nil, &block)
+        if op && NumoBuffer.enabled? && NumoBuffer.unary_op?(op) && (ev = complete_eval(a, child_context)).is_a?(Array)
+          fast = NumoBuffer.unary(op, ev)
+          return fast if fast
+        end
         a = complete_eval(a, child_context)
         process_function_op(a, &block)
       end
 
       def call_vector_op(tensor, op, a, b, child_context, &block)
+        fast = if NumoBuffer.enabled? && b && NumoBuffer.binary_op?(tensor.operation)
+                 ev_a = global_eval(tensor, a, child_context)
+                 ev_b = global_eval(tensor, b, child_context)
+                 NumoBuffer.binary(tensor.operation, ev_a, ev_b) unless ev_a.is_a?(Tensor) || ev_b.is_a?(Tensor)
+               elsif NumoBuffer.enabled? && b.nil? && NumoBuffer.unary_op?(tensor.operation)
+                 ev_a = global_eval(tensor, a, child_context)
+                 NumoBuffer.unary(tensor.operation, ev_a) unless ev_a.is_a?(Tensor)
+               end
+        return fast if fast
+
         process_vector_math_op(tensor, a, b, child_context, &block)
       rescue FullEvalNotPossible
         TensorStream.send(op.to_sym, a, b)

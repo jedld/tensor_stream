@@ -43,6 +43,7 @@ Gem::Specification.new do |spec|
   if RUBY_ENGINE == "ruby"
     spec.add_development_dependency "pry-byebug"
     spec.add_dependency "jpeg"
+    spec.add_dependency "numo-narray"
   end
   # tensor_stream-opencl is intentionally not a dependency here: the published
   # gem pins tensor_stream = 1.0.7 which conflicts with this gemspec. Install

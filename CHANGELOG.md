@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+- [PERFORMANCE] - Numo::NArray buffer fast path for elementwise binary ops
+  and matmul in the ruby evaluator (matmul 250x250 ~67x faster, elementwise
+  ops ~3x, dense training step ~2x; see bench/math_bench.rb)
+- [TESTS] - Numerical gradient check suite validating analytic gradients
+  against central differences (17 ops)
+- [DEPENDENCY] - `numo-narray` added as an MRI runtime dependency (optional:
+  the evaluator falls back to the pure ruby path when it is unavailable)
+
 ## [1.0.10] - 2026-12-06
 - [BUG FIX] - Fix Ruby 3+ keyword argument separation error in `cons`/`i_cons` op helpers (cause of the majority of spec failures)
 - [BUG FIX] - Fix YAML graph loading on Psych 4+ (`YAML.safe_load` keyword arguments)
