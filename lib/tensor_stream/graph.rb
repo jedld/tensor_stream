@@ -26,6 +26,8 @@ module TensorStream
       @nodes = {}
       @node_keys = []
       @eager_runtime = nil
+      @layer_variables = nil
+      @layer_counter = 0
       # reset restores default (deferred) execution so eager state cannot
       # leak across graphs/specs through the reused default graph object
       @eager_execution = false
@@ -219,6 +221,18 @@ module TensorStream
 
     def executing_eagerly?
       @eager_execution
+    end
+
+    ##
+    # Per-graph registry of high level layer variables, keyed by layer
+    # name so a layer can be rebuilt each training step reusing its
+    # variables (see TensorStream::Layers.dense)
+    def layer_variables
+      @layer_variables ||= {}
+    end
+
+    def next_layer_index
+      @layer_counter = (@layer_counter || 0) + 1
     end
 
     def get_operation_counter

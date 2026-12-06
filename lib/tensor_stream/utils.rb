@@ -61,6 +61,43 @@ module TensorStream
     end
 
     ##
+    # High level layers API (see TensorStream::Layers)
+    def layers
+      TensorStream::Layers
+    end
+
+    ##
+    # Trains with the eager/tape pipeline. The block rebuilds the
+    # forward pass and returns the loss tensor; layer variables are
+    # reused across steps when layers are given stable names.
+    #
+    #   losses = TensorStream.fit_eager(optimizer, steps: 100) do
+    #     h = TensorStream.layers.dense(x, 16, name: "h", activation: :relu)
+    #     out = TensorStream.layers.dense(h, 4, name: "out")
+    #     tf.reduce_mean(tf.square(out - y))
+    #   end
+    #
+    # Requires eager execution and numo-narray (tapes). Returns the list
+    # of per-step loss values.
+    def fit_eager(optimizer, steps: 1, var_list: nil, &forward_loss)
+      raise "fit_eager requires eager execution (TensorStream.enable_eager_execution)" unless executing_eagerly?
+      raise NotImplementedError, "fit_eager requires the numo-narray gem" unless TensorStream::Autodiff.enabled?
+
+      graph = TensorStream::Graph.get_default_graph
+      losses = []
+      steps.times do
+        with_tape do |tape|
+          loss = forward_loss.call
+          vars = var_list || graph.get_collection(TensorStream::GraphKeys::TRAINABLE_VARIABLES)
+          grads = tape.gradients(loss, vars, loss.value)
+          optimizer.apply_tape_gradients(grads.zip(vars))
+          losses << loss.value
+        end
+      end
+      losses
+    end
+
+    ##
     # List available evaluators + devices in the current local environment
     # Returns:
     # - An array containing the names of those devices

@@ -6,6 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
+### Added
+- Layers API (`TensorStream.layers.dense`): fully connected layers with
+  trainable kernel/bias variables, named variable reuse across forward
+  rebuilds, and symbol activations (relu/sigmoid/tanh/softmax).
+- `TensorStream.fit_eager(optimizer, steps:) { loss }`: full eager tape
+  training loop (forward rebuild + tape backprop + optimizer apply),
+  returning per-step losses.
+- Optimizer factory helpers (`tf.train.adam_optimizer`,
+  `momentum_optimizer`, `gradient_descent_optimizer`, `rmsprop_optimizer`,
+  `adagrad_optimizer`, `adadelta_optimizer`).
+- `bench/eager_bench.rb`: eager vs deferred timings; tape-based eager
+  training beats deferred symbolic gradients (~324ms vs ~445ms for 20
+  Adam steps on a 100x50->32->10 dense net).
+
 ## [1.1.0] - 2026-12-06
 
 ### Added

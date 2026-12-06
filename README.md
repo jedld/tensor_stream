@@ -194,6 +194,24 @@ optimizer = TensorStream::Train::AdamOptimizer.new(0.05)
 end
 ```
 
+A small layers API plus `fit_eager` wraps the whole training loop
+(variables are created on first use and reused across steps by name):
+
+```ruby
+loss_fn = lambda do
+  h = tf.layers.dense(x, 16, name: "h", activation: :relu)
+  out = tf.layers.dense(h, 4, name: "out")
+  tf.reduce_mean(tf.square(out - target))
+end
+
+losses = tf.fit_eager(tf.train.adam_optimizer(0.05), steps: 200, &loss_fn)
+```
+
+Despite per-op eager overhead, the tape based eager pipeline is faster
+than deferred symbolic gradients for training: 20 Adam steps of a
+100x50 -> 32 -> 10 dense net take ~324ms eager (`fit_eager`) versus
+~445ms deferred (`bench/eager_bench.rb`).
+
 Notes:
 
 - Placeholders are not allowed in eager mode; feed data by creating new
@@ -457,6 +475,7 @@ bench/math_bench.rb   50-op math chain on 250x250 tensors   0.985s  -> 0.065s
 bench/math_bench.rb   exp on 500x500                        66ms    -> 19ms
 bench/tape_bench.rb   dense layer forward+grad 100x50->10   33ms    -> 15ms
 bench/tape_bench.rb   dense layer forward+grad 200x200->200 323ms   -> 192ms
+bench/eager_bench.rb  adam 20 steps dense net, eager tape   324ms (vs 445ms deferred symbolic)
 ```
 
 Comparative performance with respect to other ruby libraries have not yet been performed. However it is
@@ -505,14 +524,14 @@ For training large networks that works on images, the opencl evaluator is the on
 
 ## Roadmap
 
-- High level layers/training API (Keras style), built on eager execution and tape gradients
-- Extend tape gradient kernels to the remaining ops
+- Expand the layers API (conv/pool layers, more activations, model persistence helpers)
+- Extend tape gradient kernels to the remaining ops (convolutions, pooling, sequence ops)
 - Complete low-level op support
 - SciRuby evaluator
 - TensorFlow savemodel compatibility
 - Docs
 
-Shipped recently: Numo::NArray fast kernels, tape based reverse-mode autodiff, and eager execution.
+Shipped recently: Numo::NArray fast kernels, tape based reverse-mode autodiff, eager execution, and a layers + `fit_eager` training API.
 
 ## Issues
 

@@ -2,6 +2,30 @@ module TensorStream
   module Train
     # convenience methods used for training
     module Utils
+      def gradient_descent_optimizer(learning_rate)
+        TensorStream::Train::GradientDescentOptimizer.new(learning_rate)
+      end
+
+      def momentum_optimizer(learning_rate, momentum = 0.0, use_nesterov: false)
+        TensorStream::Train::MomentumOptimizer.new(learning_rate, momentum, use_nesterov: use_nesterov)
+      end
+
+      def adam_optimizer(learning_rate, beta1 = 0.9, beta2 = 0.999, epsilon = 1e-8)
+        TensorStream::Train::AdamOptimizer.new(learning_rate, beta1, beta2, epsilon)
+      end
+
+      def adagrad_optimizer(learning_rate, initial_accumulator_value = 0.1)
+        TensorStream::Train::AdagradOptimizer.new(learning_rate, initial_accumulator_value)
+      end
+
+      def adadelta_optimizer(learning_rate, rho = 0.95, epsilon = 1e-8)
+        TensorStream::Train::AdadeltaOptimizer.new(learning_rate, rho, epsilon)
+      end
+
+      def rmsprop_optimizer(learning_rate, decay = 0.9, momentum = 0.0, epsilon = 1e-10, centered: false)
+        TensorStream::Train::RMSPropOptimizer.new(learning_rate, decay, momentum, epsilon, centered: centered)
+      end
+
       def create_global_step(graph = nil)
         target_graph = graph || TensorStream.get_default_graph
         raise TensorStream::ValueError, '"global_step" already exists.' unless get_global_step(target_graph).nil?

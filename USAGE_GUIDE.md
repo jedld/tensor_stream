@@ -270,6 +270,18 @@ optimizer = TensorStream::Train::AdamOptimizer.new(0.05)
 end
 ```
 
+A small layers API handles the common dense layers (variables are created on first use and reused across steps when given the same name), and `fit_eager` runs the full tape training loop:
+
+```ruby
+loss_fn = lambda do
+  h = ts.layers.dense(x, 16, name: 'h', activation: :relu)
+  out = ts.layers.dense(h, 4, name: 'out')
+  ts.reduce_mean(ts.square(out - target))
+end
+
+losses = ts.fit_eager(ts.train.adam_optimizer(0.05), steps: 200, &loss_fn)
+```
+
 Limitations of eager mode:
 
 - Placeholders cannot be used (their values are unknown at creation time); pass data as constants instead.

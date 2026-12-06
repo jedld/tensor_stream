@@ -40,6 +40,7 @@ require "tensor_stream/train/utils"
 require "tensor_stream/images"
 require "tensor_stream/autodiff"
 require "tensor_stream/eager"
+require "tensor_stream/layers"
 
 require "tensor_stream/profile/report_tool"
 
