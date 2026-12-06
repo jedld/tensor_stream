@@ -45,6 +45,11 @@ ma = ts.constant(M)
 mb = ts.constant(M)
 timed("matmul 250x250 (tensor op)") { sess.run(ts.matmul(ma, mb)) }
 
+# chained math ops: with buffer-native values no boxing happens between ops
+chain = ma
+50.times { |i| chain = i.even? ? ts.exp(chain + 0.1) : ts.tanh(chain) * 1.01 }
+timed("chain 50 math ops 250x250") { sess.run(chain) }
+
 # training-ish step: one dense layer forward + grads + apply gradients
 ts.reset_default_graph
 x = ts.placeholder(:float32, shape: [100, 50])

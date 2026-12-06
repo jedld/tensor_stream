@@ -171,7 +171,19 @@ module TensorStream
         end
       end
 
+      ##
+      # Evaluate an input at its nested ruby value (the default public
+      # representation). Ops registered with `buffers: true` receive the
+      # raw Numo buffer instead and are responsible for converting on
+      # any fallback path.
       def global_eval(tensor, input, execution_context, op_options = {})
+        result = raw_eval(tensor, input, execution_context, op_options)
+        op_options[:buffers] ? result : TensorStream::Evaluator::NumoBuffer.to_value(result)
+      end
+
+      ##
+      # Evaluate an input keeping any buffer native representation
+      def raw_eval(tensor, input, execution_context, op_options = {})
         return nil unless input
         return input unless input.is_a?(Tensor)
 

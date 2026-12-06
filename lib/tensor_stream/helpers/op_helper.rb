@@ -41,11 +41,19 @@ module TensorStream
     end
 
     def shape_eval(input, output_type = :int32)
+      return input.shape.dup if TensorStream::Evaluator::NumoBuffer.buffer?(input)
       return [] unless input.is_a?(Array)
       arr = []
       arr_ptr = input
 
       Kernel.loop do
+        # a nested structure holding a buffer element (eg batched ops):
+        # append the buffer's own dims to complete the shape
+        if TensorStream::Evaluator::NumoBuffer.buffer?(arr_ptr)
+          arr.concat(arr_ptr.shape)
+          break
+        end
+
         arr << (TensorStream::Ops::FLOATING_POINT_TYPES.include?(output_type) ? arr_ptr.size.to_f : arr_ptr.size)
         arr_ptr = arr_ptr[0]
 

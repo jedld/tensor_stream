@@ -160,7 +160,9 @@ module TensorStream
     end
 
     def recursive_eval(value, depth = 2)
-      if value.is_a?(Array) && depth > 0
+      if TensorStream::Evaluator::NumoBuffer.buffer?(value)
+        value.to_a
+      elsif value.is_a?(Array) && depth > 0
         value.collect { |v| recursive_eval(v, depth - 1) }
       else
         value.respond_to?(:to_ruby) ? value.to_ruby : value

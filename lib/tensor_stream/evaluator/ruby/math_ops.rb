@@ -2,23 +2,23 @@ module TensorStream
   module MathOps
     def self.included(klass)
       klass.class_eval do
-        register_op :tanh, no_eval: true do |context, _tensor, inputs|
+        register_op :tanh, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :tanh) { |t, _b| Math.tanh(t) }
         end
 
-        register_op :tan, no_eval: true do |context, tensor, inputs|
+        register_op :tan, no_eval: true, buffers: true do |context, tensor, inputs|
           call_op(inputs[0], context, :tan) { |t, _b| Math.tan(t) }
         end
 
-        register_op :atan, no_eval: true do |context, _tensor, inputs|
+        register_op :atan, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :atan) { |t, _b| Math.atan(t) }
         end
 
-        register_op :sin, no_eval: true do |context, _tensor, inputs|
+        register_op :sin, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :sin) { |t, _b| Math.sin(t) }
         end
 
-        register_op :add, no_eval: true do |context, tensor, inputs|
+        register_op :add, no_eval: true, buffers: true do |context, tensor, inputs|
           a, b = inputs
           call_vector_op(tensor, :add, a, b, context) { |t, u| t + u }
         end
@@ -39,6 +39,8 @@ module TensorStream
 
         register_op :bias_add do |_context, _tensor, inputs|
           value, bias = inputs
+          value = Evaluator::NumoBuffer.to_value(value)
+          bias = Evaluator::NumoBuffer.to_value(bias)
           arr = value.flatten.each_slice(bias.size).map do |slice|
             slice.each_with_index.map { |elem, index| elem + bias[index] }
           end
@@ -55,7 +57,7 @@ module TensorStream
           grad_sum
         end
 
-        register_op :sub, no_eval: true do |context, tensor, inputs|
+        register_op :sub, no_eval: true, buffers: true do |context, tensor, inputs|
           a, b = inputs
           call_vector_op(tensor, :sub, a, b, context) { |t, u| t - u }
         end
@@ -74,12 +76,12 @@ module TensorStream
           end
         end
 
-        register_op :mul, no_eval: true do |context, tensor, inputs|
+        register_op :mul, no_eval: true, buffers: true do |context, tensor, inputs|
           a, b = inputs
           call_vector_op(tensor, :mul, a, b, context) { |t, u| t * u }
         end
 
-        register_op :pow, no_eval: true do |context, tensor, inputs|
+        register_op :pow, no_eval: true, buffers: true do |context, tensor, inputs|
           a, b = inputs
           call_vector_op(tensor, :pow, a, b, context) { |t, u| t**u }
         end
@@ -97,15 +99,15 @@ module TensorStream
           call_op(inputs[0], context) { |t, _b| t.abs }
         end
 
-        register_op :asin, no_eval: true do |context, _tensor, inputs|
+        register_op :asin, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :asin) { |t, _b| Math.asin(t) }
         end
 
-        register_op :acos, no_eval: true do |context, _tensor, inputs|
+        register_op :acos, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :acos) { |t, _b| Math.acos(t) }
         end
 
-        register_op :cos, no_eval: true do |context, tensor, inputs|
+        register_op :cos, no_eval: true, buffers: true do |context, tensor, inputs|
           call_op(inputs[0], context, :cos) { |t, _b| Math.cos(t) }
         end
 
@@ -113,23 +115,23 @@ module TensorStream
           call_op(inputs[0], context) { |t, _b| Math.log(1 + t) }
         end
 
-        register_op :log, no_eval: true do |context, _tensor, inputs|
+        register_op :log, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :log) { |t, _b| t < 0 ? Float::NAN : Math.log(t) }
         end
 
-        register_op :exp, no_eval: true do |context, _tensor, inputs|
+        register_op :exp, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :exp) { |t, _b| Math.exp(t) }
         end
 
-        register_op :sigmoid, no_eval: true do |context, _tensor, inputs|
+        register_op :sigmoid, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :sigmoid) { |t, _b| sigmoid(t) }
         end
 
-        register_op :sqrt, no_eval: true do |context, _tensor, inputs|
+        register_op :sqrt, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :sqrt) { |t, _b| Math.sqrt(t) }
         end
 
-        register_op :rsqrt, no_eval: true do |context, _tensor, inputs|
+        register_op :rsqrt, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :rsqrt) { |t, _b|  1 / Math.sqrt(t) }
         end
 
@@ -138,23 +140,23 @@ module TensorStream
           call_vector_op(tensor, :rsqrt_grad, y, grad, context) { |_y, g| 0.5 * g * (_y ** 3) }
         end
 
-        register_op :floor, no_eval: true do |context, _tensor, inputs|
+        register_op :floor, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :floor) { |t, _b| t.floor }
         end
 
-        register_op :ceil, no_eval: true do |context, _tensor, inputs|
+        register_op :ceil, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :ceil) { |t, _b| t.ceil }
         end
 
-        register_op :square, no_eval: true do |context, _tensor, inputs|
+        register_op :square, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :square) { |t, _b| t * t }
         end
 
-        register_op :reciprocal, no_eval: true do |context, _tensor, inputs|
+        register_op :reciprocal, no_eval: true, buffers: true do |context, _tensor, inputs|
           call_op(inputs[0], context, :reciprocal) { |t, _b| 1 / t }
         end
 
-        register_op %i[neg negate], no_eval: true do |context, tensor, inputs|
+        register_op %i[neg negate], no_eval: true, buffers: true do |context, tensor, inputs|
           call_vector_op(tensor, :negate, inputs[0], nil, context) { |t, _u| -t }
         end
 
@@ -280,7 +282,7 @@ module TensorStream
           end
         end
 
-        register_op :mat_mul do |_context, tensor, inputs|
+        register_op :mat_mul, buffers: true do |_context, tensor, inputs|
           matrix_a, matrix_b = inputs
           rank_a = get_rank(matrix_a)
           rank_b = get_rank(matrix_b)
@@ -289,8 +291,10 @@ module TensorStream
 
           # check matrix dimensions
           if rank_a >= 3
-            matrix_a.zip(matrix_b).map do |m_a, m_b|
-              matmul(m_a, m_b, tensor)
+            Evaluator::NumoBuffer.to_value(matrix_a).zip(Evaluator::NumoBuffer.to_value(matrix_b)).map do |m_a, m_b|
+              # keep the value homogeneous (plain nested arrays, no buffer
+              # elements) so downstream shape/structure helpers stay correct
+              Evaluator::NumoBuffer.to_value(matmul(m_a, m_b, tensor))
             end
           else
             matmul(matrix_a, matrix_b, tensor)
@@ -300,12 +304,14 @@ module TensorStream
         def matmul(m_a, m_b, tensor)
           m_a = m_a.transpose if tensor.options[:transpose_a]
           m_b = m_b.transpose if tensor.options[:transpose_b]
-          raise TensorStream::ValueError, "incompatible shape sizes for matrix multiplication (#{m_a[0].size} != #{m_b.size}) #{shape_eval(m_a)} vs #{shape_eval(m_b)}" if m_a[0].size != m_b.size
+          a_shape = shape_eval(m_a)
+          b_shape = shape_eval(m_b)
+          raise TensorStream::ValueError, "incompatible shape sizes for matrix multiplication (#{a_shape[1]} != #{b_shape[0]}) #{a_shape} vs #{b_shape}" if a_shape[1] != b_shape[0]
 
           fast = Evaluator::NumoBuffer.matmul(m_a, m_b)
           return fast if fast
 
-          (Matrix[*m_a] * Matrix[*m_b]).to_a
+          (Matrix[*Evaluator::NumoBuffer.to_value(m_a)] * Matrix[*Evaluator::NumoBuffer.to_value(m_b)]).to_a
         end
 
         register_op %i[max maximum], noop: true do |context, tensor, inputs|

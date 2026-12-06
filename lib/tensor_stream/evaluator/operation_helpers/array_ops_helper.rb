@@ -2,6 +2,7 @@ module TensorStream
   # varoius utility functions for array processing
   module ArrayOpsHelper
     def split_tensor(input, begin_index, end_index, axis = 0)
+      input = TensorStream::Evaluator::NumoBuffer.to_value(input)
       if axis.zero?
         input[begin_index...end_index]
       else
@@ -13,6 +14,7 @@ module TensorStream
 
     def slice_tensor(input, start, size)
       return input if size.empty?
+      input = TensorStream::Evaluator::NumoBuffer.to_value(input)
       start_index = start.shift
       current_size = size.shift
       dimen_size = if current_size == -1
@@ -60,6 +62,8 @@ module TensorStream
     end
 
     def broadcast(input_a, input_b)
+      input_a = TensorStream::Evaluator::NumoBuffer.to_value(input_a)
+      input_b = TensorStream::Evaluator::NumoBuffer.to_value(input_b)
       sa = shape_eval(input_a)
       sb = shape_eval(input_b)
 
@@ -111,6 +115,8 @@ module TensorStream
 
     # handle 2 tensor math operations
     def vector_op(vector, vector2, switch = false, safe = true, &block)
+      vector = TensorStream::Evaluator::NumoBuffer.to_value(vector)
+      vector2 = TensorStream::Evaluator::NumoBuffer.to_value(vector2)
       if get_rank(vector) < get_rank(vector2) # upgrade rank of A
         duplicated = Array.new(vector2.size) {
           vector
@@ -160,6 +166,7 @@ module TensorStream
     end
 
     def tile_arr(input, dimen, multiples)
+      input = TensorStream::Evaluator::NumoBuffer.to_value(input) if dimen.zero?
       t = multiples[dimen]
       if dimen == multiples.size - 1
         return nil if t.zero?
@@ -176,6 +183,7 @@ module TensorStream
     end
 
     def process_function_op(a, &block)
+      a = TensorStream::Evaluator::NumoBuffer.to_value(a)
       # ruby scalar
       if (a.is_a?(Tensor) && a.shape.rank > 0) || a.is_a?(Array)
         vector_op(a, 0, &block)
@@ -185,6 +193,7 @@ module TensorStream
     end
 
     def get_rank(value, rank = 0)
+      return rank + value.ndim if TensorStream::Evaluator::NumoBuffer.buffer?(value)
       return rank unless value.is_a?(Array)
       return rank + 1 if value.empty?
 
@@ -200,6 +209,7 @@ module TensorStream
     end
 
     def softmax(arr)
+      arr = TensorStream::Evaluator::NumoBuffer.to_value(arr)
       return arr if arr.empty?
 
       if !arr[0].is_a?(Array)
@@ -215,6 +225,7 @@ module TensorStream
     end
 
     def softmax_grad(arr)
+      arr = TensorStream::Evaluator::NumoBuffer.to_value(arr)
       return arr if arr.empty?
       arr.each_with_index.collect do |input, index|
         if input.is_a?(Array)
@@ -232,6 +243,8 @@ module TensorStream
     end
 
     def gather(params, indexes)
+      params = TensorStream::Evaluator::NumoBuffer.to_value(params)
+      indexes = TensorStream::Evaluator::NumoBuffer.to_value(indexes)
       indexes.collect do |index|
         if index.is_a?(Array)
           gather(params, index)

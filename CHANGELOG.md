@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [PERFORMANCE] - Numo::NArray buffer fast path for elementwise binary ops
   and matmul in the ruby evaluator (matmul 250x250 ~67x faster, elementwise
   ops ~3x, dense training step ~2x; see bench/math_bench.rb)
+- [PERFORMANCE] - Buffer native evaluator values (phase 1.5): constants,
+  placeholder feeds, arithmetic and matmul results are flat typed Numo
+  buffers inside the evaluator; values convert to nested ruby arrays only
+  at API boundaries (Session#run results, checkpoint packing, OpenCL
+  buffers, non-migrated op fallbacks). Chained math graphs run ~15x faster
+  than the boxed representation (50-op chain, 250x250: 0.98s -> 0.065s);
+  unary math ops (exp/log/tanh/sigmoid/sqrt...) now run on Numo::NMath
+  kernels (~4x); dense training step ~2.6x faster than the 1.0.9 ruby path
 - [TESTS] - Numerical gradient check suite validating analytic gradients
   against central differences (17 ops)
 - [DEPENDENCY] - `numo-narray` supported as an optional accelerator gem for

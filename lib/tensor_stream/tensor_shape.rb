@@ -95,6 +95,7 @@ module TensorStream
     end
 
     def self.reshape(arr, new_shape)
+      arr = TensorStream::Evaluator::NumoBuffer.to_value(arr)
       arr = arr.is_a?(Array) ? arr.flatten : [arr]
       new_shape = new_shape.is_a?(TensorShape) ? new_shape.shape : new_shape
       new_shape = TensorShape.fix_inferred_elements(new_shape, arr.size)

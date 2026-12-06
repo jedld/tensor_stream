@@ -71,7 +71,7 @@ module TensorStream
         @context = context
         @context[:_cache][:_cl_buffers] ||= {} if context[:_cache]
         result = run(tensor, execution_context)
-        TensorStream::Buffer.new(data_type: tensor.data_type, buffer: result)
+        TensorStream::Buffer.new(data_type: tensor.data_type, buffer: NumoBuffer.to_value(result))
       end
 
       def complete_eval(tensor, context)
@@ -119,7 +119,7 @@ module TensorStream
       end
 
       register_op(:const) do |_context, tensor, _inputs|
-        tensor.options[:value]
+        NumoBuffer.for(tensor.options[:value])
       end
 
       register_op(:cast) do |context, tensor, inputs|
@@ -170,7 +170,7 @@ module TensorStream
 
           global_eval(tensor, ph, context)
         else
-          global_eval(tensor, Tensor.cast_dtype(ph, dtype: tensor.data_type), context)
+          raw_eval(tensor, NumoBuffer.for(Tensor.cast_dtype(ph, dtype: tensor.data_type)), context)
         end
       end
 
@@ -245,7 +245,7 @@ module TensorStream
         invoke(tensor, child_context).tap do |result|
           # puts "result done ruby #{object_id}: #{tensor.name}"
           # assertions to make sure inferred shapes == actual evaluated shapes
-          if tensor.shape.known? && (result.is_a?(Array) || result.is_a?(Float) || result.is_a?(Integer))
+          if tensor.shape.known? && (result.is_a?(Array) || result.is_a?(Float) || result.is_a?(Integer) || NumoBuffer.buffer?(result))
             raise "assert error #{tensor.name} #{shape_eval(result)} != #{tensor.shape.shape}" if shape_eval(result) != tensor.shape.shape
           end
 
@@ -285,6 +285,7 @@ module TensorStream
       private
 
       def get_op_with_axis(a, target_axis, current_axis, op)
+        a = NumoBuffer.to_value(a)
         rank = get_rank(a)
         return a.send(:"#{op}_index") if rank == 1
 
@@ -299,48 +300,46 @@ module TensorStream
       end
 
       def call_op(a, child_context, op = nil, &block)
-        if op && NumoBuffer.enabled? && NumoBuffer.unary_op?(op) && (ev = complete_eval(a, child_context)).is_a?(Array)
+        if op && NumoBuffer.enabled? && NumoBuffer.unary_op?(op)
+          ev = complete_eval(a, child_context)
           fast = NumoBuffer.unary(op, ev)
           return fast if fast
+
+          ev = NumoBuffer.to_value(ev)
+          return process_function_op(ev, &block)
         end
         a = complete_eval(a, child_context)
         process_function_op(a, &block)
       end
 
       def call_vector_op(tensor, op, a, b, child_context, &block)
-        fast = if NumoBuffer.enabled? && b && NumoBuffer.binary_op?(tensor.operation)
-                 ev_a = global_eval(tensor, a, child_context)
-                 ev_b = global_eval(tensor, b, child_context)
-                 NumoBuffer.binary(tensor.operation, ev_a, ev_b) unless ev_a.is_a?(Tensor) || ev_b.is_a?(Tensor)
-               elsif NumoBuffer.enabled? && b.nil? && NumoBuffer.unary_op?(tensor.operation)
-                 ev_a = global_eval(tensor, a, child_context)
-                 NumoBuffer.unary(tensor.operation, ev_a) unless ev_a.is_a?(Tensor)
-               end
-        return fast if fast
-
         process_vector_math_op(tensor, a, b, child_context, &block)
       rescue FullEvalNotPossible
         TensorStream.send(op.to_sym, a, b)
       end
 
       def process_vector_math_op(tensor, a, b, child_context, &block)
-        eval_a = global_eval(tensor, a, child_context) unless a.nil?
-        eval_b = global_eval(tensor, b, child_context) unless b.nil?
+        eval_a = raw_eval(tensor, a, child_context) unless a.nil?
+        eval_b = raw_eval(tensor, b, child_context) unless b.nil?
 
         raise FullEvalNotPossible.new, "full eval not possible for #{a.name}" if eval_a.is_a?(Tensor) || eval_b.is_a?(Tensor)
+
+        if NumoBuffer.enabled?
+          fast = if b.nil?
+                   NumoBuffer.unary(tensor.operation, eval_a)
+                 else
+                   NumoBuffer.binary(tensor.operation, eval_a, eval_b)
+                 end
+          return fast if fast
+
+          # unsupported kernel: convert buffers back and use the ruby path
+          eval_a = NumoBuffer.to_value(eval_a)
+          eval_b = NumoBuffer.to_value(eval_b)
+        end
 
         # ruby scalar
         eval_a, eval_b = broadcast(eval_a, eval_b)
         vector_op(eval_a, eval_b, &block)
-        # if get_rank(eval_a).zero?
-        #   if get_rank(eval_b).zero?
-        #     op.call(eval_a, eval_b)
-        #   else
-        #     vector_op(eval_b, eval_a, op, true)
-        #   end
-        # else
-        #   vector_op(eval_a, eval_b, op)
-        # end
       end
 
       # multi array ops on ruby arrays with same sizes
@@ -371,6 +370,8 @@ module TensorStream
       end
 
       def concat(a, b, axis)
+        a = NumoBuffer.to_value(a)
+        b = NumoBuffer.to_value(b)
         if axis.zero?
           a + b
         else

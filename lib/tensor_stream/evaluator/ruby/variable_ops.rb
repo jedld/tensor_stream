@@ -40,7 +40,7 @@ module TensorStream
           inputs.each do |savable|
             val = var_read_value(savable)
 
-            packed_data = Zlib::Deflate.deflate(TensorStream::Packer.pack(val, savable.data_type))
+            packed_data = Zlib::Deflate.deflate(TensorStream::Packer.pack(TensorStream::Evaluator::NumoBuffer.to_value(val), savable.data_type))
             variables[savable.options[:var_name]] = {
               "shape" => shape_eval(val),
               "data" => Base64.strict_encode64(packed_data),

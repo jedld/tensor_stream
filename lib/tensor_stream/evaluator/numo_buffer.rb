@@ -1,13 +1,17 @@
 module TensorStream
   module Evaluator
     ##
-    # Optional Numo::NArray fast path for the pure ruby evaluator.
+    # Numo::NArray buffer support for the pure ruby evaluator.
     #
-    # Tensor values are plain nested ruby arrays of boxed numbers, which makes
-    # elementwise ops and matmul slow and allocation heavy. This module
-    # converts those values to flat, typed Numo buffers, runs the kernel,
-    # and converts back at the op boundary, so the public value
-    # representation is unchanged.
+    # Evaluated tensor values inside the evaluator are flat, typed Numo
+    # buffers for the numeric pipeline (constants, feeds, arithmetic,
+    # matmul), instead of nested ruby arrays of boxed floats. Values are
+    # converted at the boundaries:
+    #
+    #   - in:  constant materialization, placeholder feeds (NumoBuffer.for)
+    #   - out: Session#run results (Session#recursive_eval), debug dumps,
+    #          checkpoint packing, and the entry points of every array
+    #          helper / non-migrated op (NumoBuffer.to_value)
     #
     # Any unsupported input (strings, mismatched shapes, missing kernels)
     # returns nil and the caller falls back to the original ruby path.
@@ -27,29 +31,24 @@ module TensorStream
         add: :+, sub: :-, mul: :*, div: :/, pow: :**,
       }.freeze
 
-      # unary kernels composed from Numo primitives.
-      #
-      # NOTE: unary fast path is currently DISABLED (see UNARY_BUFFERED).
-      # These tensors are already single-pass transforms, so the cost of
-      # casting values into buffers and back (.to_a) cancels the kernel
-      # win: bench shows exp 500x500 at 61ms pure ruby vs 74ms numo.
-      # They become a win once tensor values are buffer native (no
-      # to_a/cast round trip between chained ops).
-      UNARY_BUFFERED = false
-
+      # unary kernels composed from Numo primitives. With buffer native
+      # values these are a straight win (no boxing): exp/tanh/sigmoid on
+      # 250k elements go from ~60-85ms ruby to single digit ms.
+      # NOTE: transcendentals live in Numo::NMath (not NArray methods);
+      # abs/floor/ceil are NArray methods.
       UNARY_OPS = {
-        exp: ->(a) { a.exp },
-        log: ->(a) { a.log },
-        tanh: ->(a) { a.tanh },
-        tan: ->(a) { a.tan },
-        sin: ->(a) { a.sin },
-        cos: ->(a) { a.cos },
-        atan: ->(a) { a.atan },
-        asin: ->(a) { a.asin },
-        acos: ->(a) { a.acos },
-        sqrt: ->(a) { a.sqrt },
-        rsqrt: ->(a) { 1.0 / a.sqrt },
-        sigmoid: ->(a) { 1.0 / (1.0 + (-a).exp) },
+        exp: ->(a) { Numo::NMath.exp(a) },
+        log: ->(a) { Numo::NMath.log(a) },
+        tanh: ->(a) { Numo::NMath.tanh(a) },
+        tan: ->(a) { Numo::NMath.tan(a) },
+        sin: ->(a) { Numo::NMath.sin(a) },
+        cos: ->(a) { Numo::NMath.cos(a) },
+        atan: ->(a) { Numo::NMath.atan(a) },
+        asin: ->(a) { Numo::NMath.asin(a) },
+        acos: ->(a) { Numo::NMath.acos(a) },
+        sqrt: ->(a) { Numo::NMath.sqrt(a) },
+        rsqrt: ->(a) { 1.0 / Numo::NMath.sqrt(a) },
+        sigmoid: ->(a) { 1.0 / (1.0 + Numo::NMath.exp(-a)) },
         square: ->(a) { a * a },
         reciprocal: ->(a) { 1.0 / a },
         negate: ->(a) { -a },
@@ -63,16 +62,39 @@ module TensorStream
           ENABLED
         end
 
+        def buffer?(value)
+          ENABLED && value.is_a?(Numo::NArray)
+        end
+
         def binary_op?(op)
           BINARY_OPS.key?(op)
         end
 
         def unary_op?(op)
-          UNARY_BUFFERED && UNARY_OPS.key?(op)
+          UNARY_OPS.key?(op)
         end
 
         ##
-        # Runs a binary elementwise kernel. Returns a nested ruby array,
+        # Buffer -> nested ruby array (value boundary). Non buffers pass
+        # through unchanged.
+        def to_value(value)
+          return value unless buffer?(value)
+
+          value.to_a
+        end
+
+        ##
+        # Nested ruby array of numbers -> typed buffer. Scalars, strings and
+        # mixed/ragged data pass through unchanged (to_buffer raises on
+        # those internally and is rescued to nil).
+        def for(value)
+          return value unless ENABLED
+
+          to_buffer(value) || value
+        end
+
+        ##
+        # Runs a binary elementwise kernel. Returns a buffer,
         # or nil when unsupported (caller must use the ruby fallback).
         def binary(op, a, b)
           return nil unless ENABLED
@@ -91,7 +113,7 @@ module TensorStream
           end
 
           result = na.send(kernel, nb)
-          result.is_a?(Numo::NArray) ? result.to_a : nil
+          buffer?(result) ? result : nil
         rescue StandardError
           nil
         end
@@ -106,7 +128,7 @@ module TensorStream
           return nil if kernel.nil? || na.nil? || na.is_a?(Numeric)
 
           result = kernel.call(na)
-          result.is_a?(Numo::NArray) ? result.to_a : nil
+          buffer?(result) ? result : nil
         rescue StandardError
           nil
         end
@@ -121,7 +143,7 @@ module TensorStream
           return nil if na.nil? || nb.nil?
           return nil unless na.ndim == 2 && nb.ndim == 2
 
-          na.dot(nb).to_a
+          na.dot(nb)
         rescue StandardError
           nil
         end
@@ -150,6 +172,7 @@ module TensorStream
 
         def float_operand?(value)
           return true if value.is_a?(Float)
+          return value.float_type? if buffer?(value)
           return float_array?(value) if value.is_a?(Array)
 
           false
