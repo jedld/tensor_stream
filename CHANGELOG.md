@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [1.0.11] - 2026-12-06
 - [PERFORMANCE] - Numo::NArray buffer fast path for elementwise binary ops
   and matmul in the ruby evaluator (matmul 250x250 ~67x faster, elementwise
   ops ~3x, dense training step ~2x; see bench/math_bench.rb)
