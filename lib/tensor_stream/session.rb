@@ -190,6 +190,10 @@ module TensorStream
 
         graph = tensor.graph
         graph.nodes.values.each do |node|
+          # gradient programs may store raw arrays (multi gradient lists)
+          # under a program name; only ops need placement
+          next unless node.is_a?(TensorStream::Tensor)
+
           context[:_cache][:placement][node.name] = assign_evaluator(node)
         end
       end

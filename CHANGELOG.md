@@ -6,6 +6,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
+### Added
+- Tape gradient kernels for classification: `softmax`, `log_softmax`,
+  `softmax_cross_entropy_with_logits(_v2)` (uses the fused backprob the
+  evaluator already computes), `index` (tuple selection and first-axis
+  indexing), `reshape`, and `abs`. Eager `fit_eager` now trains
+  classifiers end to end (verified step-for-step against graph-mode
+  symbolic Adam, 80%+ accuracy on a 3-class toy problem).
+- Tape gradient specs for the new kernels (softmax/cross-entropy vs the
+  symbolic program, hand-derived log_softmax, reshape, index).
+
+### Fixed
+- Symbolic gradient of `index` silently produced **zero** gradients when
+  the indexed tensor came from a placeholder/variable (the op-level
+  shape is unknown for those; the declared shape from op options is now
+  used as fallback).
+- `Session#prepare_evaluators` crashed when a gradient program stored a
+  multi-gradient array as a graph node; non-Tensor node entries are now
+  skipped during device placement scans.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

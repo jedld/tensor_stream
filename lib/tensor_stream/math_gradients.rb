@@ -145,8 +145,15 @@ module TensorStream
           # hack!! not sure how to fix this yet
           return grad if %i[softmax_cross_entropy_with_logits_v2 sparse_softmax_cross_entropy_with_logits].include?(node.inputs[0].operation)
 
-          if node.inputs[0].shape.known? && node.inputs[1].const_value
-            multiplier = node.inputs[0].shape.shape[0]
+          # placeholder/variable ops do not carry an inferred shape; fall
+          # back to the declared shape in the op options
+          input_shape = if node.inputs[0].shape.known?
+            node.inputs[0].shape.shape
+          elsif %i[placeholder variable_v2].include?(node.inputs[0].operation.to_sym) && node.inputs[0].options[:shape]
+            node.inputs[0].options[:shape].shape
+          end
+          if input_shape && node.inputs[1].const_value
+            multiplier = input_shape[0]
             filler = ts.zeros_like(grad)
 
             res = Array.new(multiplier) { |index|

@@ -50,7 +50,67 @@ RSpec.describe "tape gradients" do
     it("sin") { compare_tape_vs_symbolic([0.1, 1.0, 2.5, 4.0], :sin) { |x| tf.sin(x) } }
     it("cos") { compare_tape_vs_symbolic([0.1, 1.0, 2.5, 4.0], :cos) { |x| tf.cos(x) } }
     it("relu") { compare_tape_vs_symbolic([-2.0, -0.5, 1.5, 3.0], :relu) { |x| tf.nn.relu(x) } }
+    it("abs") { compare_tape_vs_symbolic([-2.0, -0.5, 1.5, 3.0], :abs) { |x| tf.abs(x) } }
     it("power") { compare_tape_vs_symbolic([0.5, 1.5, 2.0, 3.0], :pow) { |x| x**3 } }
+  end
+
+  describe "classification and shape ops" do
+    def compare_2d(x_values, label, tol = 1e-8, &block)
+      tf.reset_default_graph
+      x = tf.placeholder(:float64, shape: [x_values.size, x_values[0].size])
+      y = block.call(x)
+      loss = tf.reduce_sum(y)
+
+      symbolic = tf.session.run(tf.gradients(loss, [x]), feed_dict: {x => x_values})[0]
+      _loss_value, tape = tf.tape_gradients(loss, [x], feed_dict: {x => x_values})
+      expect(max_abs_diff(Array(tape[0]).flatten, Array(symbolic).flatten)).to be < tol,
+        "tape/symbolic gradient mismatch for #{label}"
+    end
+
+    it "softmax" do
+      compare_2d([[0.5, 1.0, 2.0], [-1.0, 0.25, 0.75]], :softmax) { |x| tf.nn.softmax(x) }
+    end
+
+    it "softmax_cross_entropy_with_logits_v2" do
+      labels = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]
+      compare_2d([[1.5, -0.5, 0.25], [0.1, 2.0, -1.75]], :cross_entropy) { |x|
+        tf.nn.softmax_cross_entropy_with_logits_v2(
+          labels: tf.constant(labels, dtype: :float64), logits: x)
+      }
+    end
+
+    it "log_softmax against hand-derived gradient" do
+      tf.reset_default_graph
+      row = [0.5, 1.0, 2.0]
+      x = tf.constant([row])
+      loss = tf.reduce_sum(tf.nn.log_softmax(x))
+      _loss_value, tape = tf.tape_gradients(loss, [x])
+
+      exps = row.collect { |v| Math.exp(v) }
+      sum = exps.reduce(:+)
+      probs = exps.collect { |v| v / sum }
+      expected = probs.collect { |p| 1.0 - probs.size * p } # d sum(log_softmax)/dx_j = 1 - n*p_j
+      expect(max_abs_diff(tape[0].flatten, expected)).to be < 1e-9
+    end
+
+    it "reshape" do
+      tf.reset_default_graph
+      x = tf.placeholder(:float64, shape: [4])
+      y = tf.reshape(x, [2, 2])
+      loss = tf.reduce_sum(y)
+      symbolic = tf.session.run(tf.gradients(loss, [x]), feed_dict: {x => [1.0, 2.0, 3.0, 4.0]})[0]
+      _lv, tape = tf.tape_gradients(loss, [x], feed_dict: {x => [1.0, 2.0, 3.0, 4.0]})
+      expect(max_abs_diff(Array(tape[0]).flatten, Array(symbolic).flatten)).to be < 1e-9
+    end
+
+    it "index (first-axis selection)" do
+      tf.reset_default_graph
+      x = tf.placeholder(:float64, shape: [4])
+      loss = tf.reduce_sum(x[0])
+      symbolic = tf.session.run(tf.gradients(loss, [x]), feed_dict: {x => [1.0, 2.0, 3.0, 4.0]})[0]
+      _lv, tape = tf.tape_gradients(loss, [x], feed_dict: {x => [1.0, 2.0, 3.0, 4.0]})
+      expect(max_abs_diff(Array(tape[0]).flatten, Array(symbolic).flatten)).to be < 1e-9
+    end
   end
 
   describe "binary ops with constants" do
@@ -196,7 +256,7 @@ RSpec.describe "tape gradients" do
     it "raises when no gradient path exists (unsupported op)" do
       tf.reset_default_graph
       x = tf.placeholder(:float32, shape: [4])
-      y = tf.abs(x) # no tape kernel registered for abs
+      y = tf.floor(x) # no tape kernel registered for floor
       loss = tf.reduce_sum(y)
 
       expect do

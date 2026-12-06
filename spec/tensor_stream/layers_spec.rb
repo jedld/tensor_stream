@@ -73,6 +73,40 @@ RSpec.describe "layers api" do
       expect(losses.last).to be < 0.5 * losses.first
     end
 
+    it "trains a classifier with softmax cross entropy and evaluates via argmax" do
+      skip "fit_eager requires numo-narray" unless TensorStream::Autodiff.enabled?
+
+      srand 3
+      xs = Array.new(60) { Array.new(4) { rand } }
+      w_true = [[2.0, -1.0, 0.0], [0.0, 1.0, 2.0], [-2.0, 0.5, 1.0], [1.0, 1.0, -2.0]]
+      ys = xs.collect { |row|
+        scores = (0..2).collect { |j| row.each_with_index.sum { |v, i| v * w_true[i][j] } }
+        best = scores.index(scores.max)
+        [best.zero? ? 1.0 : 0.0, best == 1 ? 1.0 : 0.0, best == 2 ? 1.0 : 0.0]
+      }
+
+      x = tf.constant(xs)
+      y = tf.constant(ys)
+      losses = tf.fit_eager(tf.train.adam_optimizer(0.05), steps: 80) do
+        h = tf.layers.dense(x, 8, name: "h", activation: :relu)
+        logits = tf.layers.dense(h, 3, name: "out")
+        tf.reduce_mean(tf.nn.softmax_cross_entropy_with_logits_v2(labels: y, logits: logits))
+      end
+
+      expect(losses.first).to be > losses.last
+      expect(losses.last).to be < 0.7 * losses.first
+
+      # evaluate the trained model with argmax
+      hv = tf.get_default_graph.layer_variables["h"].collect(&:value)
+      ov = tf.get_default_graph.layer_variables["out"].collect(&:value)
+      logits = tf.matmul(tf.nn.relu(tf.matmul(x, tf.constant(hv[0])) + tf.constant(hv[1])),
+        tf.constant(ov[0])) + tf.constant(ov[1])
+      preds = tf.argmax(logits, 1).value
+      labels = ys.collect { |r| r.index(1.0) }
+      accuracy = preds.each_with_index.count { |p, i| p == labels[i] }.to_f / ys.size
+      expect(accuracy).to be > 0.8
+    end
+
     it "matches graph-mode training on the same model step for step" do
       skip "fit_eager requires numo-narray" unless TensorStream::Autodiff.enabled?
 

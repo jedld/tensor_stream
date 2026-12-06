@@ -218,9 +218,9 @@ Notes:
   constants each step (or stay in deferred mode for placeholder based graphs).
 - Eager ops still build graph nodes, so eager models can still be
   serialized with the graph serializers.
-- The tape currently supports the core math ops, relu/max, matmul and
-  sum/mean reductions; unsupported ops raise instead of returning wrong
-  gradients.
+- The tape currently supports the core math ops, relu/max, matmul,
+  sum/mean reductions, softmax/log_softmax and softmax cross-entropy;
+  unsupported ops raise instead of returning wrong gradients.
 
 ## Tape based gradients in deferred mode
 

@@ -299,5 +299,97 @@ module TensorStream
       count = normalized.nil? ? a.size : normalized.collect { |i| a.shape[i] }.inject(1) { |x, y| x * y }
       [Autodiff.unreduce(g, a.shape, axis) / count]
     end
+
+    # ------------------------------------------------------------------
+    # classification ops
+    # ------------------------------------------------------------------
+
+    # softmax is evaluated along the last axis:
+    # dL/dx = y * (dL/dy - sum_last(dL/dy * y))
+    Autodiff.register_grad(:softmax) do |g, e|
+      y = Autodiff.buffer(e.output)
+      gb = Autodiff.buffer(g)
+      gb = Autodiff.unreduce(gb, y.shape, y.ndim - 1) if gb.shape != y.shape && !gb.isscalar
+      gy = gb * y
+      s = Autodiff.buffer(gy.sum(axis: y.ndim - 1, keepdims: true))
+      [y * (gb - s)]
+    end
+
+    # log_softmax: dL/dx = g - exp(log_softmax(x)) * sum_last(g)
+    Autodiff.register_grad(:log_softmax) do |g, e|
+      out = Autodiff.buffer(e.output)
+      gb = Autodiff.buffer(g)
+      gb = Autodiff.unreduce(gb, out.shape, out.ndim - 1) if gb.shape != out.shape && !gb.isscalar
+      s = Autodiff.buffer(gb.sum(axis: out.ndim - 1, keepdims: true))
+      [gb - Numo::NMath.exp(out) * s]
+    end
+
+    # fused cross entropy: the evaluator already computes the exact
+    # gradient row (softmax(logits) - label) as the tuple's second
+    # output; dL/dlogits_row = dL/dloss_row * probs_row
+    ce_grad = lambda do |g, e|
+      outputs = e.output.is_a?(Evaluator::OutputGroup) ? e.output.outputs : e.output
+      probs = Autodiff.buffer(outputs[1])
+      gb = Autodiff.buffer(g)
+
+      g_logits =
+        if gb.shape == probs.shape
+          gb * probs
+        elsif gb.size == (probs.shape[0..-2].inject(1) { |a, b| a * b }) && probs.ndim > 1
+          probs * gb.reshape(*(probs.shape[0..-2] + [1]))
+        else
+          gb * probs # scalar / single sample
+        end
+
+      [g_logits, nil]
+    end
+    Autodiff.register_grad(:softmax_cross_entropy_with_logits_v2, &ce_grad)
+    Autodiff.register_grad(:softmax_cross_entropy_with_logits, &ce_grad)
+
+    # ops whose evaluator returns an OutputGroup (gradient tuples are
+    # routed to the producing op, index constants get no gradient)
+    TUPLE_OPS = [
+      :softmax_cross_entropy_with_logits_v2, :softmax_cross_entropy_with_logits,
+      :sparse_softmax_cross_entropy_with_logits,
+    ].freeze
+
+    # tuple selection (OutputGroup[tuple_index]) and first-axis integer
+    # indexing; the selected gradient routes to the producing op
+    Autodiff.register_grad(:index) do |g, e|
+      producer = e.tensor.inputs[0]
+      idx = e.input_values[1]
+      idx = Evaluator::NumoBuffer.to_value(idx) if buffer?(idx)
+      idx = idx.first if idx.is_a?(Array)
+      gb = Autodiff.buffer(g)
+
+      if producer.respond_to?(:operation) && TUPLE_OPS.include?(producer.operation.to_sym)
+        [gb, nil]
+      elsif idx.is_a?(Integer) || idx.to_i == idx
+        idx = idx.to_i
+        inb = Autodiff.buffer(e.input_values[0])
+        raise NotImplementedError, "tape index gradients are 2d tuple/array indexing only (got #{inb.shape})" if inb.ndim > 2
+
+        g_in = Numo::DFloat.zeros(*inb.shape)
+        if inb.ndim == 1
+          g_in[idx] = gb[0]
+        else
+          g_in[idx, true] = Autodiff.unbroadcast(gb, inb.shape[1..-1])
+        end
+        [g_in, nil]
+      else
+        raise NotImplementedError, "tape index gradients support tuple selection and integer indexing only"
+      end
+    end
+
+    Autodiff.register_grad(:reshape) do |g, e|
+      shape = Autodiff.shape_of(e.input_values[0])
+      [Autodiff.buffer(g).reshape(*shape)]
+    end
+
+    Autodiff.register_grad(:abs) do |g, e|
+      x = Autodiff.buffer(e.input_values[0])
+      sign = ((x > 0).cast_to(Numo::DFloat) - (x < 0).cast_to(Numo::DFloat))
+      [Autodiff.buffer(g) * sign]
+    end
   end
 end

@@ -285,7 +285,7 @@ losses = ts.fit_eager(ts.train.adam_optimizer(0.05), steps: 200, &loss_fn)
 Limitations of eager mode:
 
 - Placeholders cannot be used (their values are unknown at creation time); pass data as constants instead.
-- The tape covers the core math ops, relu/max, matmul and sum/mean reductions; encountering an op without a gradient kernel raises rather than silently returning wrong gradients.
+- The tape covers the core math ops, relu/max, matmul, sum/mean reductions, softmax/log_softmax and softmax cross-entropy; encountering an op without a gradient kernel raises rather than silently returning wrong gradients.
 - Ops still create graph nodes, so eager graphs can still be inspected and serialized.
 
 High Performance Computing
