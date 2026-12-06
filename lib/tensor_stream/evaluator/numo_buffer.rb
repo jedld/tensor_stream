@@ -220,6 +220,20 @@ module TensorStream
           nil
         end
 
+        # row gather (embedding lookup): params[idx] along axis 0
+        def gather(params, indexes)
+          return nil unless ENABLED
+
+          na = to_buffer(params)
+          idx = to_buffer(indexes)
+          return nil unless na.is_a?(Numo::NArray) && idx.is_a?(Numo::NArray)
+          return nil if na.ndim.zero? || na.size.zero? || idx.ndim != 1
+
+          na[idx, true].copy
+        rescue StandardError
+          nil
+        end
+
         ##
         # fused softmax / log softmax along the last axis (any rank; the
         # buffer is flattened to rows x cols internally).

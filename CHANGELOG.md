@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   buffer (122ms -> 37ms).
 - `bias_add` / `bias_add_grad` use numo broadcasting / axis sums
   (37ms -> 13ms at 1000x100).
+- `gather` (embedding lookup along axis 0) uses numo row indexing,
+  verified identical to the boxed path including negative indexes.
 - New benchmark: `bench/nn_bench.rb` (NN layer hot paths).
 
 ### Fixed

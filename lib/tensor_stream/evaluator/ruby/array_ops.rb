@@ -25,6 +25,9 @@ module TensorStream
         register_op :gather do |_context, tensor, inputs|
           params, indexes = inputs
           raise "axis !=0 not supported" if tensor.options[:axis] != 0
+          fast = Evaluator::NumoBuffer.gather(params, indexes)
+          next fast if fast
+
           gather(params, indexes)
         end
 
