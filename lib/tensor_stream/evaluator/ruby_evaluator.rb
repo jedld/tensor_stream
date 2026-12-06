@@ -226,7 +226,7 @@ module TensorStream
       end
 
       register_op :softmax do |_context, _tensor, inputs|
-        softmax(inputs[0])
+        Evaluator::NumoBuffer.softmax(inputs[0]) || softmax(inputs[0])
       end
 
       register_op :check_numerics do |context, tensor, inputs|

@@ -39,6 +39,9 @@ module TensorStream
 
         register_op :bias_add do |_context, _tensor, inputs|
           value, bias = inputs
+          fast = Evaluator::NumoBuffer.bias_add(value, bias)
+          next fast if fast
+
           value = Evaluator::NumoBuffer.to_value(value)
           bias = Evaluator::NumoBuffer.to_value(bias)
           arr = value.flatten.each_slice(bias.size).map do |slice|
@@ -49,6 +52,9 @@ module TensorStream
 
         register_op :bias_add_grad do |_context, _tensor, inputs|
           received_grad = inputs[0]
+          fast = Evaluator::NumoBuffer.bias_add_grad(received_grad)
+          next fast if fast
+
           bias_size = shape_eval(received_grad).last
           grad_sum = Array.new(bias_size) { 0.0 }
           received_grad.flatten.each_slice(bias_size) do |slice|
@@ -238,7 +244,7 @@ module TensorStream
         end
 
         register_op :sum, noop: true do |context, tensor, _inputs|
-          reduction(context, tensor) do |arr|
+          reduction(context, tensor, fast_op: :sum) do |arr|
             reduced_val = arr[0]
             arr[1..arr.size].each do |v|
               reduced_val = vector_op(reduced_val, v) { |t, u| t + u }
@@ -249,7 +255,7 @@ module TensorStream
 
         register_op :prod, noop: true do |context, tensor, _inputs|
           c = fp_type?(tensor.data_type) ? 1.0 : 1
-          reduction(context, tensor) do |arr|
+          reduction(context, tensor, fast_op: :prod) do |arr|
             if arr.nil?
               c
             else
@@ -270,7 +276,7 @@ module TensorStream
         register_op :mean, noop: true do |context, tensor, _inputs|
           c = fp_type?(tensor.data_type) ? 0.0 : 0
 
-          reduction(context, tensor) do |arr|
+          reduction(context, tensor, fast_op: :mean) do |arr|
             return c if arr.nil?
 
             reduced_val = arr[0]
@@ -322,10 +328,13 @@ module TensorStream
           call_vector_op(tensor, :min, inputs[0], inputs[1], context) { |t, u| [t, u].min }
         end
 
-        def reduction(child_context, tensor, &block)
+        def reduction(child_context, tensor, fast_op: nil, &block)
           val = global_eval(tensor, tensor.inputs[0], child_context)
           axis = global_eval(tensor, tensor.inputs[1], child_context)
           keep_dims = global_eval(tensor, tensor.options[:keepdims], child_context)
+
+          fast = Evaluator::NumoBuffer.reduction(fast_op, val, axis, keep_dims) if fast_op
+          return fast if fast
 
           reduce(val, axis, keep_dims, &block)
         end

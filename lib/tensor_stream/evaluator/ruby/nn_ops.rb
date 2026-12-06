@@ -79,8 +79,21 @@ module TensorStream
         end
 
         register_op %i[softmax_cross_entropy_with_logits_v2 softmax_cross_entropy_with_logits] do |_context, tensor, inputs|
-          last_dimen_list = last_axis(inputs[0])
           input_shape = shape_eval(inputs[0])
+          fast = Evaluator::NumoBuffer.softmax_cross_entropy(inputs[0], inputs[1])
+          if fast
+            loss, backprop = fast
+            loss = if input_shape.size == 1
+              loss[0]
+            elsif input_shape.size > 2
+              loss.reshape(*input_shape[0..-2])
+            else
+              loss
+            end
+            next TensorStream::Evaluator::OutputGroup.new([loss, backprop], [tensor.inputs[0].data_type, tensor.inputs[0].data_type])
+          end
+
+          last_dimen_list = last_axis(inputs[0])
           rank = input_shape.size - 1
           labels = last_axis(inputs[1])
 
@@ -125,6 +138,19 @@ module TensorStream
             one_hot
           }
 
+          fast = Evaluator::NumoBuffer.softmax_cross_entropy(inputs[0], labels)
+          if fast
+            loss, backprop = fast
+            loss = if input_shape.size == 1
+              loss[0]
+            elsif input_shape.size > 2
+              loss.reshape(*input_shape[0..-2])
+            else
+              loss
+            end
+            next TensorStream::Evaluator::OutputGroup.new([loss, backprop], [tensor.inputs[0].data_type, tensor.inputs[0].data_type])
+          end
+
           func = lambda { |logits, label|
             c = logits.max
             transformed_logits = logits.map { |l| l - c }
@@ -156,6 +182,9 @@ module TensorStream
         end
 
         register_op :log_softmax do |_context, _tensor, inputs|
+          fast = Evaluator::NumoBuffer.log_softmax(inputs[0])
+          next fast if fast
+
           input_shape = shape_eval(inputs[0])
           last_dimen_list = last_axis(inputs[0])
 

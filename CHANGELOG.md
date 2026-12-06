@@ -6,7 +6,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-06
+
+### Performance
+- Axis-wise `reduce_sum`/`reduce_prod`/`reduce_mean` now run through
+  numo-narray kernels (`na.sum(axis)` etc.) instead of ruby row
+  reductions: ~5-7x faster (reduce_sum 1000x100: 68ms -> 11ms).
+- Fused numo kernels for `softmax`, `log_softmax`,
+  `softmax_cross_entropy_with_logits(_v2)` and
+  `sparse_softmax_cross_entropy_with_logits` (max-shift stable, row
+  batched): cross entropy 1000x100 116ms -> 24ms, log_softmax 47ms ->
+  14ms; gradients of cross entropy follow through the fused backprop
+  buffer (122ms -> 37ms).
+- `bias_add` / `bias_add_grad` use numo broadcasting / axis sums
+  (37ms -> 13ms at 1000x100).
+- New benchmark: `bench/nn_bench.rb` (NN layer hot paths).
+
 ### Fixed
+- `NumoBuffer.float_operand?` called the non-existent
+  `Numo::NArray#float_type?`, so buffer operands always raised into
+  the rescue: the float fast path for `div`/`pow` never ran (now ~4x
+  faster) and int-int div/pow fell back to the ruby path by accident
+  rather than by design.
+- `reduce_mean` of float tensors with numo enabled (the axis fast
+  path was previously not reached).
 - `EvaluatorUtils.get_evaluator_classes` memoized the evaluator class list
   globally on the utility class, so creating one Session with a specific
   evaluator (e.g. `tf.session(:ruby_evaluator)`) pinned every later

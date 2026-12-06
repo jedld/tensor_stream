@@ -149,6 +149,121 @@ module TensorStream
         end
 
         ##
+        # axis-wise reduction for :sum/:mean/:prod. axis matches the boxed
+        # helper semantics (nil = all axes, integer, negative, or array).
+        # Returns a buffer/numeric or nil to fall back to the ruby path.
+        def reduction(op, value, axis, keep_dims)
+          return nil unless ENABLED
+          return nil unless %i[sum mean prod].include?(op)
+
+          na = to_buffer(value)
+          return nil unless na.is_a?(Numo::NArray)
+          return nil if na.size.zero?
+
+          rank = na.ndim
+          normalized = case axis
+                       when nil then nil
+                       when Integer then axis < 0 ? rank + axis : axis
+                       when Array
+                         return nil if axis.empty?
+
+                         axis.map { |a| a < 0 ? rank + a : a }
+                       else
+                         return nil
+                       end
+          return nil if normalized.is_a?(Integer) && (normalized < 0 || normalized >= rank)
+          # integer mean divides differently in the boxed path; let numo
+          # handle it only where the semantics match exactly
+          return nil if op == :mean && !numo_float?(na)
+
+          result =
+            case op
+            when :sum then normalized.nil? ? na.sum : na.sum(normalized)
+            when :prod then normalized.nil? ? na.prod : na.prod(normalized)
+            else normalized.nil? ? na.mean : na.mean(normalized)
+            end
+          if keep_dims
+            shape = kept_shape(na.shape, normalized)
+            result = result.is_a?(Numo::NArray) ? result.reshape(shape) : Numo.DArray[*[result]].reshape(shape)
+          end
+          result
+        rescue StandardError
+          nil
+        end
+
+        ##
+        # row vector added to every row of a matrix (last axis), any rank.
+        def bias_add(value, bias)
+          return nil unless ENABLED
+
+          na = to_buffer(value)
+          nb = to_buffer(bias)
+          return nil unless na.is_a?(Numo::NArray) && nb.is_a?(Numo::NArray)
+          return nil unless nb.ndim == 1 && na.ndim.positive? && na.shape[-1] == nb.size
+
+          na + nb
+        rescue StandardError
+          nil
+        end
+
+        # bias_add gradient: column sums along the last axis (any rank)
+        def bias_add_grad(value)
+          return nil unless ENABLED
+
+          na = to_buffer(value)
+          return nil unless na.is_a?(Numo::NArray)
+          return nil if na.ndim.zero? || na.size.zero?
+
+          cols = na.shape[-1]
+          na.reshape(na.size / cols, cols).sum(0)
+        rescue StandardError
+          nil
+        end
+
+        ##
+        # fused softmax / log softmax along the last axis (any rank; the
+        # buffer is flattened to rows x cols internally).
+        def softmax(value)
+          rows_cols(value) do |na|
+            e = Numo::NMath.exp(na - na.max(1).reshape(na.shape[0], 1))
+            e / e.sum(1).reshape(na.shape[0], 1)
+          end
+        end
+
+        def log_softmax(value)
+          rows_cols(value) do |na|
+            t = na - na.max(1).reshape(na.shape[0], 1)
+            t - Numo::NMath.log(Numo::NMath.exp(t).sum(1).reshape(na.shape[0], 1))
+          end
+        end
+
+        ##
+        # fused softmax cross entropy (v2 style): returns
+        # [per-row losses, backprop buffer shaped like logits] or nil.
+        def softmax_cross_entropy(logits, labels)
+          return nil unless ENABLED
+
+          la = to_buffer(logits)
+          lb = to_buffer(labels)
+          return nil unless la.is_a?(Numo::NArray) && lb.is_a?(Numo::NArray)
+          return nil unless la.shape == lb.shape
+          return nil if la.size.zero? || la.ndim.zero?
+
+          cols = la.shape[-1]
+          rows = la.size / cols
+          l2 = la.reshape(rows, cols)
+          b2 = lb.reshape(rows, cols)
+          t = l2 - l2.max(1).reshape(rows, 1)
+          e = Numo::NMath.exp(t)
+          s = e.sum(1).reshape(rows, 1)
+          losses = (Numo::NMath.log(s) - t) * b2
+          probs = (e / s) - b2
+          [losses.sum(1), probs.reshape(*la.shape)]
+        rescue StandardError
+          nil
+        end
+
+        ##
         # Converts a nested ruby array of numbers into a typed Numo buffer.
         # Ruby scalars are passed through unchanged (Numo operators accept
         # them natively). Anything else becomes nil (unsupported).
@@ -170,9 +285,38 @@ module TensorStream
 
         private
 
+        ##
+        # numo 0.9.x has no float_type? API; classify by dtype ancestry
+        def numo_float?(value)
+          value.class.ancestors.any? { |k| k == Numo::DFloat || k == Numo::SFloat }
+        end
+
+        # shared shape bookkeeping for reduced results with keep_dims
+        def kept_shape(shape, axis)
+          shape.each_with_index.map do |s, i|
+            axis.nil? || (axis.is_a?(Array) && axis.include?(i)) || axis == i ? 1 : s
+          end
+        end
+
+        # runs the given block against the buffer viewed as rows x cols,
+        # restoring the original shape; returns nil when unsupported
+        def rows_cols(value)
+          return nil unless ENABLED
+
+          na = to_buffer(value)
+          return nil unless na.is_a?(Numo::NArray)
+          return nil if na.size.zero? || na.ndim.zero?
+
+          cols = na.shape[-1]
+          rows = na.size / cols
+          yield(na.reshape(rows, cols)).reshape(*na.shape)
+        rescue StandardError
+          nil
+        end
+
         def float_operand?(value)
           return true if value.is_a?(Float)
-          return value.float_type? if buffer?(value)
+          return numo_float?(value) if buffer?(value)
           return float_array?(value) if value.is_a?(Array)
 
           false
