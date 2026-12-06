@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
 - **Tape based reverse-mode autodiff** (`TensorStream.tape_gradients`):
   records evaluated ops during the forward pass and backpropagates with
@@ -27,8 +29,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TensorStream.with_tape` captures gradients during eager execution using
   the `Autodiff::Tape` (requires numo-narray); tape gradients match the
   symbolic gradient program on random dense models.
+- `Optimizer#apply_tape_gradients` applies tape gradient values with any
+  built-in optimizer (Adam, momentum, RMSProp, ...) in eager mode; eager
+  Adam training matches graph-mode Adam bit for bit.
+- Every variable creation path (`tf.variable`, `get_variable`, optimizer
+  slots, `global_step`) initializes eagerly; shape-dependent initializer
+  ops are re-evaluated once the variable shape is stamped onto them.
 
 ### Fixed
+- Eager caching: variable reads are now invalidated whenever a mutating
+  op runs, so optimizer slots (`m`, `v`, beta powers) no longer use stale
+  values inside the eager evaluator context.
 - Symbolic `mat_mul` gradient generation raised `NameError` (`ta`/`tb`
   undefined for `transpose_b: true` inputs) — gradient programs for
   expressions containing matrix multiplication now build.

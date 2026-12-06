@@ -29,6 +29,10 @@ module TensorStream
       new_var.prepare(rank, shape, variable_scope, options)
       new_var.op = new_var.graph.add_variable!(new_var, options.merge(shape: @shape, data_type: data_type))
 
+      # eager mode initializes variable storage at creation (TF2 semantics);
+      # covers every variable path: tf.variable, get_variable, slots
+      new_var.initializer if new_var.graph.executing_eagerly?
+
       new_var
     end
 

@@ -51,6 +51,14 @@ module TensorStream
     end
 
     ##
+    # Re-run an already evaluated op (used when its shape/data_type or
+    # input values change after the first evaluation).
+    def re_evaluate!(op)
+      @context.delete(op.name) if @context
+      evaluate!(op)
+    end
+
+    ##
     # Runs the block with the given Autodiff::Tape attached: every op
     # evaluated during the block is recorded for backprop.
     def with_tape(tape)
@@ -75,17 +83,15 @@ module TensorStream
       }
     end
 
-    # drop cached variable_v2 reads for the variable this op wrote to
-    def invalidate_reads!(op)
-      var_name = op.options[:var_name]
-      if var_name
-        @graph.nodes.each_value do |node|
-          @context.delete(node.name) if node.operation.to_s == "variable_v2" && node.options[:var_name] == var_name
-        end
+    # drop cached variable_v2 reads after a mutating op runs: apply_*
+    # ops write the target variable plus its optimizer slots, so any
+    # cached read (target, slots, beta accumulators) may be stale.
+    # Variable storage reads are cheap, so the safe move is dropping
+    # all of them
+    def invalidate_reads!(_op)
+      @graph.nodes.each_value do |node|
+        @context.delete(node.name) if node.operation.to_s == "variable_v2"
       end
-
-      input = op.inputs && op.inputs[0]
-      @context.delete(input.name) if input && input.respond_to?(:operation) && input.operation.to_s == "variable_v2"
     end
   end
 end

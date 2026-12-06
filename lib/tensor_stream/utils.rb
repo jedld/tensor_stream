@@ -93,18 +93,6 @@ module TensorStream
                else
                  i_var(dtype || :float32, 0, nil, get_variable_scope, common_options)
                end
-
-      # eager mode initializes variables immediately at creation (no
-      # global_variables_initializer session run needed)
-      if tensor.graph.executing_eagerly?
-        initializer = common_options[:initializer]
-        initializer = initializer.op if initializer.is_a?(TensorStream::Initializer)
-        runtime = tensor.graph.eager_runtime
-        raw = initializer.respond_to?(:op) ? (runtime.raw_value(initializer) || runtime.evaluate!(initializer)) : initializer
-        storage = TensorStream::RubyStorageManager.current_storage_manager
-        storage.assign_value(tensor.graph, tensor.op.options[:var_name] || tensor.name, raw)
-      end
-
       tensor
     end
 

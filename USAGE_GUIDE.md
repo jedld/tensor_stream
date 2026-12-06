@@ -223,10 +223,65 @@ vars = graph.get_collection(TensorStream::GraphKeys::GLOBAL_VARIABLES)
 => [Variable(Variable:0 shape: TensorShape([]) data_type: float32)]
 ```
 
+Eager execution
+---------------
+
+The graphs/sessions model above is "deferred" execution (like TensorFlow 1): operations only build a computation graph which is later executed by a session. TensorStream also supports eager (define-by-run) execution where operations evaluate immediately when they are created.
+
+```ruby
+ts = TensorStream
+ts.enable_eager_execution
+
+x = ts.constant([[1.0, 2.0], [3.0, 4.0]])
+y = x * 2
+y.value
+=> [[2.0, 4.0], [6.0, 8.0]]
+```
+
+No session is needed, chained operations simply work on the values of their inputs. Variables are initialized at creation time and hold their value between operations:
+
+```ruby
+w = ts.variable(ts.zeros([2]), name: 'w')
+w.value
+=> [0.0, 0.0]
+
+w.assign([3.0, 4.0])
+w.value
+=> [3.0, 4.0]
+
+# ops created after an assignment observe the new value
+(x * w).value
+=> [[3.0, 8.0], [9.0, 16.0]]
+```
+
+`TensorStream.run` reads values directly in eager mode (it runs the default session in deferred mode).
+
+Gradients in eager mode are recorded by a tape during the forward pass and backpropagated with op-local gradient kernels (this requires the numo-narray gem):
+
+```ruby
+optimizer = TensorStream::Train::AdamOptimizer.new(0.05)
+
+200.times do
+  ts.with_tape do |tape|
+    loss = ts.reduce_mean(ts.square(ts.matmul(x, w) + b - target))
+    grads = tape.gradients(loss, [w, b], loss.value)
+    optimizer.apply_tape_gradients(grads.zip([w, b]))
+  end
+end
+```
+
+Limitations of eager mode:
+
+- Placeholders cannot be used (their values are unknown at creation time); pass data as constants instead.
+- The tape covers the core math ops, relu/max, matmul and sum/mean reductions; encountering an op without a gradient kernel raises rather than silently returning wrong gradients.
+- Ops still create graph nodes, so eager graphs can still be inspected and serialized.
+
 High Performance Computing
 --------------------------
 
 TensorStream has been designed from the ground up to support multiple execution backends.
+
+On MRI, elementwise math and matmul automatically run through flat typed Numo::NArray buffers when the `numo-narray` gem is installed (typically 3-70x faster depending on the operation); TensorStream falls back to pure ruby when it is absent. Gradients can also use the tape based autodiff (`TensorStream.tape_gradients`) which is about 2x faster than the symbolic gradient pipeline for supported ops.
 
 What this means is you can build your models once and then be able to execute them later on specialized hardware when available like GPUs.
 

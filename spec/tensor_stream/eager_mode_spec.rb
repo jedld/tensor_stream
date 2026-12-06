@@ -90,6 +90,18 @@ RSpec.describe "eager execution" do
     end
   end
 
+  describe "variable creation paths" do
+    it "initializer-object variables (get_variable/global_step) initialize eagerly" do
+      step = tf.train.create_global_step
+      expect(step.value).to eq(0)
+      step.assign_add(1)
+      expect(step.value).to eq(1)
+
+      v = tf.get_variable("gl", shape: [3], initializer: tf.zeros_initializer)
+      expect(v.value).to eq([0.0, 0.0, 0.0])
+    end
+  end
+
   describe "tape gradients in eager mode" do
     before(:each) do
       skip "tape gradients require numo-narray" unless TensorStream::Autodiff.enabled?
@@ -170,6 +182,53 @@ RSpec.describe "eager execution" do
       end
 
       expect(loss.value).to be < initial
+    end
+
+    it "apply_tape_gradients with adam matches the graph-mode optimizer exactly" do
+      srand 7
+      xs = Array.new(16) { Array.new(4) { rand } }
+      ys = Array.new(16) { Array.new(2) { rand } }
+      w0 = Array.new(4) { Array.new(2) { rand } }
+      b0 = Array.new(2) { rand }
+
+      x = tf.constant(xs)
+      y = tf.constant(ys)
+      w = tf.variable(tf.constant(w0), name: "w")
+      b = tf.variable(tf.constant(b0), name: "b")
+      opt = TensorStream::Train::AdamOptimizer.new(0.05)
+      15.times do
+        tf.with_tape do |tape|
+          loss = tf.reduce_mean(tf.square(tf.matmul(x, w) + b - y))
+          grads = tape.gradients(loss, [w, b], loss.value)
+          opt.apply_tape_gradients(grads.zip([w, b]))
+        end
+      end
+      eager_w, eager_b = w.value, b.value
+
+      # same data/init/optimizer in deferred mode: variables must match
+      tf.reset_default_graph
+      tf.disable_eager_execution
+      xr = tf.constant(xs)
+      yr = tf.constant(ys)
+      wr = tf.variable(tf.constant(w0), name: "w")
+      br = tf.variable(tf.constant(b0), name: "b")
+      loss2 = tf.reduce_mean(tf.square(tf.matmul(xr, wr) + br - yr))
+      train = TensorStream::Train::AdamOptimizer.new(0.05).minimize(loss2)
+      sess = tf.session
+      sess.run(tf.global_variables_initializer)
+      15.times { sess.run(train) }
+
+      diff = eager_w.flatten.zip(sess.run(wr).flatten).collect { |a, c| (a - c).abs }.max
+      expect(diff).to be < 1e-9
+      diff = eager_b.flatten.zip(sess.run(br).flatten).collect { |a, c| (a - c).abs }.max
+      expect(diff).to be < 1e-9
+    end
+
+    it "apply_tape_gradients raises outside eager mode" do
+      tf.disable_eager_execution
+      opt = TensorStream::Train::GradientDescentOptimizer.new(0.1)
+      grad_pair = [[[1.0, 1.0]], tf.constant([[1.0, 1.0]])]
+      expect { opt.apply_tape_gradients([grad_pair]) }.to raise_error(/requires eager execution/)
     end
   end
 end

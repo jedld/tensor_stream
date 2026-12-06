@@ -22,6 +22,29 @@ module TensorStream
       end
 
       ##
+      # Eager mode companion for apply_gradients. Takes gradient *values*
+      # (ruby nested arrays, e.g. from Autodiff::Tape#gradients) paired
+      # with the variables they belong to, wraps the gradients in
+      # constants and applies the update ops immediately:
+      #
+      #   TensorStream.with_tape do |tape|
+      #     loss = ... # normal eager ops
+      #     grads = tape.gradients(loss, [w, b], loss.value)
+      #     optimizer.apply_tape_gradients(grads.zip([w, b]))
+      #   end
+      #
+      # Requires eager execution (and numo-narray for the tape itself).
+      def apply_tape_gradients(grads_and_values, global_step: nil, name: nil)
+        raise "apply_tape_gradients requires eager execution (TensorStream.enable_eager_execution)" unless TensorStream.executing_eagerly?
+
+        grads_and_vars = grads_and_values.map { |grad_value, var|
+          [TensorStream.constant(grad_value, name: "grad"), var]
+        }
+
+        apply_gradients(grads_and_vars, global_step: global_step, name: name)
+      end
+
+      ##
       # Apply gradients to variables.
       # This is the second part of minimize(). It returns an Operation that applies gradients.
       def apply_gradients(grads_and_vars, global_step: nil, name: nil)

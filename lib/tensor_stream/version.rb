@@ -1,5 +1,5 @@
 module TensorStream
-  VERSION = "1.0.11".freeze
+  VERSION = "1.1.0".freeze
 
   def self.version
     VERSION

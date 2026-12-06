@@ -31,9 +31,7 @@ module TensorStream
     end
 
     def initializer
-      init_op = @initalizer_tensor.op
-      init_op.shape = @shape || init_op.shape
-      init_op.data_type = @data_type || init_op.data_type
+      init_op = initialized_value
       assign(init_op)
     end
 
@@ -41,6 +39,16 @@ module TensorStream
       init_op = @initalizer_tensor.op
       init_op.shape = @shape || init_op.shape
       init_op.data_type = @data_type || init_op.data_type
+
+      # in eager mode shape-dependent initializers (zeros/ones/constant
+      # style ops) get evaluated at creation time, before the variable
+      # shape was stamped onto them; redo the evaluation with the shape
+      # in place so the cached value matches the variable
+      if @graph && @graph.executing_eagerly?
+        runtime = @graph.eager_runtime
+        runtime.re_evaluate!(init_op) if runtime.raw_value(init_op)
+      end
+
       init_op
     end
 

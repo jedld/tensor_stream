@@ -10,7 +10,9 @@ TensorStream is designed to support various backends with a Pure Ruby and OpenCL
 
 - Easy to use - Improve model readability
 - Replicates most of the commonly used low-level tensorflow ops (tf.add, tf.constant, tf.placeholder, tf.matmul, tf.sin etc...)
-- Supports auto-differentiation using formal derivation
+- Supports auto-differentiation using formal derivation, plus faster tape based reverse mode autodiff (`tape_gradients` / `with_tape`)
+- Eager execution (define-by-run) mode with immediate tensor values, TF2 style
+- Optional Numo::NArray kernels for elementwise ops and matmul (installed automatically when the `numo-narray` gem is present)
 - Extensible - use your own opcode evaluator (OpenCL and Pure ruby currently supported)
 - wide support - Run on most ruby implementations as well as hardware acceleration on OpenCL supported hardware
 
@@ -149,6 +151,70 @@ ops and test cases.
 Other working samples can also be seen under tensor_stream/samples.
 
 Samples that are used for development and are still being made to work can be found under test_samples
+
+## Eager execution
+
+Eager execution evaluates operations immediately as they are created, like
+TensorFlow 2's eager mode. No sessions, no placeholders, no
+`global_variables_initializer` — every op carries its value right away:
+
+```ruby
+require 'tensor_stream'
+tf = TensorStream
+tf.enable_eager_execution
+
+x = tf.constant([[1.0, 2.0], [3.0, 4.0]])
+y = x * 2
+y.value # => [[2.0, 4.0], [6.0, 8.0]]
+
+tf.sigmoid(x).value # values flow through chained ops immediately
+
+# variables are created already initialized and update in place
+w = tf.variable(tf.zeros([2]), name: "w")
+w.assign([3.0, 4.0])
+w.value # => [3.0, 4.0]
+w.assign_add([1.0, 1.0])
+
+tf.run(x * w) # shortcut for reading eager values (Session#run in deferred mode)
+```
+
+Gradients are captured with a tape while the forward pass runs
+(requires the `numo-narray` gem). Any optimizer can then consume the
+gradient values via `apply_tape_gradients`:
+
+```ruby
+optimizer = TensorStream::Train::AdamOptimizer.new(0.05)
+
+200.times do
+  tf.with_tape do |tape|
+    loss = tf.reduce_mean(tf.square(tf.matmul(x, w) + b - target))
+    grads = tape.gradients(loss, [w, b], loss.value)
+    optimizer.apply_tape_gradients(grads.zip([w, b]))
+  end
+end
+```
+
+Notes:
+
+- Placeholders are not allowed in eager mode; feed data by creating new
+  constants each step (or stay in deferred mode for placeholder based graphs).
+- Eager ops still build graph nodes, so eager models can still be
+  serialized with the graph serializers.
+- The tape currently supports the core math ops, relu/max, matmul and
+  sum/mean reductions; unsupported ops raise instead of returning wrong
+  gradients.
+
+## Tape based gradients in deferred mode
+
+`tf.tape_gradients(loss, wrt, feed_dict: ...)` records the evaluated
+operations during a normal session run and backpropagates through them,
+instead of symbolically deriving a gradient program and re-evaluating the
+forward pass. For supported ops this runs about 2x faster than
+`tf.gradients` (see `bench/tape_bench.rb`):
+
+```ruby
+loss_value, grads = TensorStream.tape_gradients(loss, [w, b], feed_dict: { x_data => xs, y_data => ys })
+```
 
 ## Python to Ruby guide
 
@@ -384,6 +450,15 @@ File.write("model.pbtext", result.graph.as_graph_def)
 
 ## Performance notes
 
+On MRI, TensorStream automatically uses [Numo::NArray](https://github.com/LicenseFreeSoftware/numo_narray) flat typed buffers for elementwise math and matmul when the `numo-narray` gem is installed (see Installation). Representative numbers from the bundled benchmarks (ruby 3.x, linux x86_64):
+
+```
+bench/math_bench.rb   50-op math chain on 250x250 tensors   0.985s  -> 0.065s
+bench/math_bench.rb   exp on 500x500                        66ms    -> 19ms
+bench/tape_bench.rb   dense layer forward+grad 100x50->10   33ms    -> 15ms
+bench/tape_bench.rb   dense layer forward+grad 200x200->200 323ms   -> 192ms
+```
+
 Comparative performance with respect to other ruby libraries have not yet been performed. However it is
 notable that TruffleRuby and ruby-2.6.0 performs considerably better with respect
 to previous versions of ruby(< 2.6)
@@ -430,16 +505,19 @@ For training large networks that works on images, the opencl evaluator is the on
 
 ## Roadmap
 
-- Docs
+- High level layers/training API (Keras style), built on eager execution and tape gradients
+- Extend tape gradient kernels to the remaining ops
 - Complete low-level op support
 - SciRuby evaluator
-- Opencl evaluator
 - TensorFlow savemodel compatibility
+- Docs
+
+Shipped recently: Numo::NArray fast kernels, tape based reverse-mode autodiff, and eager execution.
 
 ## Issues
 
 - This is an early preview release and many things still don't work
-- Performance is not great, at least until the opencl and/or sciruby backends are complete
+- Pure ruby performance has been substantially improved with the optional numo-narray kernels, but the OpenCL evaluator is still the way to go for convnets and very large tensors
 - However if you really need an op supported please feel free to file a pull request with the corresponding failing test (see spec/operation_spec.rb)
 
 ## Development
