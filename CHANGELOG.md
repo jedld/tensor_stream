@@ -5,6 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- [FEATURE] - Tape based reverse-mode autodiff (`TensorStream.tape_gradients`):
+  records evaluated ops during the forward pass and backpropagates with
+  op-local Numo gradient kernels. No gradient program is added to the
+  graph and forward values are not re-evaluated, so it runs ~2x faster
+  than the symbolic tf.gradients pipeline for supported ops (see
+  bench/tape_bench.rb). Covers elementwise math, relu/max, matmul
+  (with transposes), sum/mean reductions and broadcasting; unsupported
+  ops raise instead of silently returning wrong gradients. Requires
+  numo-narray. This is the gradient path for the upcoming eager mode.
+- [BUG FIX] - rsqrt gradient had the wrong sign (`rsqrt_grad` evaluated
+  +0.5*grad*y^3 instead of -0.5*grad*y^3), which also corrupted gradients
+  through composite ops such as `nn.l2_normalize`. Locked in by a new
+  numerical (central difference) check and a tape-vs-symbolic equivalence
+  spec; affected table specs updated to the mathematically correct values
+- [BUG FIX] - Symbolic matmul gradient raised NameError for
+  `transpose_b: true` inputs (`ta`/`tb` typos in the gradient definition)
+- [TESTS] - Tape gradient suite comparing against the symbolic gradient
+  program for 29 op/graph configurations
 
 ## [1.0.11] - 2026-12-06
 - [PERFORMANCE] - Numo::NArray buffer fast path for elementwise binary ops

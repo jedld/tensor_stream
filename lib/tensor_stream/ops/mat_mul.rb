@@ -20,7 +20,7 @@ TensorStream::OpMaker.define_operation :mat_mul do |op|
     if !t_a && !t_b
       grad_a = ts.matmul(grad, y, transpose_b: true)
       grad_b = ts.matmul(x, grad, transpose_a: true)
-    elsif !ta && tb
+    elsif !t_a && t_b
       grad_a = ts.matmul(grad, y)
       grad_b = ts.matmul(grad, x, transpose_a: true)
     elsif t_a && !t_b

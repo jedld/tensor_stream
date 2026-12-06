@@ -244,6 +244,11 @@ module TensorStream
         # puts "ruby eval #{tensor.operation} -> #{object_id}: #{tensor.name}"
         invoke(tensor, child_context).tap do |result|
           # puts "result done ruby #{object_id}: #{tensor.name}"
+          if (tape = @context[:tape]) && TensorStream::Autodiff.kernel?(tensor.operation)
+            input_values = tensor.inputs.collect { |i| i.is_a?(Tensor) ? complete_eval(i, child_context) : i }
+            tape.record(tensor, input_values, result)
+          end
+
           # assertions to make sure inferred shapes == actual evaluated shapes
           if tensor.shape.known? && (result.is_a?(Array) || result.is_a?(Float) || result.is_a?(Integer) || NumoBuffer.buffer?(result))
             raise "assert error #{tensor.name} #{shape_eval(result)} != #{tensor.shape.shape}" if shape_eval(result) != tensor.shape.shape

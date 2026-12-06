@@ -44,6 +44,7 @@ module TensorStream
         _options: options.merge(@evaluator_options),
         profile: {step: 0, operations: {}},
       }
+      context[:tape] = options[:tape] if options[:tape]
 
       # scan for placeholders and assign value
       options[:feed_dict]&.each_key do |k|

@@ -62,6 +62,30 @@ module TensorStream
     end
 
     ##
+    # Reverse mode gradients via the operation tape: evaluates +loss+
+    # (one forward pass, recording every supported op) then runs
+    # op-local gradient kernels backwards. Returns
+    # <tt>[loss_value, [grad_wrt_0, ...]]</tt>.
+    #
+    # No gradient program is added to the graph and forward values are
+    # not re-evaluated, so this is much cheaper per step than
+    # TensorStream.gradients for training loops. Requires numo-narray;
+    # unsupported ops (conv, control flow, ...) raise rather than
+    # silently returning wrong gradients.
+    #
+    #   loss_val, (grad_w, grad_b) = TensorStream.tape_gradients(loss, [w, b], feed_dict: {x => xs})
+    #
+    def tape_gradients(loss, wrt, feed_dict: {}, session: nil)
+      unless TensorStream::Autodiff.enabled?
+        raise NotImplementedError, "tape_gradients requires the numo-narray gem (gem install numo-narray)"
+      end
+
+      tape = TensorStream::Autodiff::Tape.new
+      loss_value = (session || TensorStream::Session.default_session).run(loss, feed_dict: feed_dict, tape: tape)
+      [loss_value, tape.gradients(loss.op, wrt.map(&:op), loss_value)]
+    end
+
+    ##
     # Outputs random values from a normal distribution.
     def random_normal(shape, dtype: :float32, mean: 0.0, stddev: 1.0, seed: nil, name: nil)
       options = {dtype: dtype, mean: mean, stddev: stddev, seed: seed, name: name}

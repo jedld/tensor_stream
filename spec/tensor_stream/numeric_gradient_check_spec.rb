@@ -44,6 +44,7 @@ RSpec.describe "numeric gradient checks" do
     end
     it("tanh") { check_gradient(:tanh, [-1.0, -0.2, 0.4, 1.2]) { |x| tf.tanh(x) } }
     it("sqrt") { check_gradient(:sqrt, [0.25, 1.0, 4.0, 9.5]) { |x| tf.sqrt(x) } }
+    it("rsqrt") { check_gradient(:rsqrt, [0.25, 1.0, 4.0, 9.5]) { |x| tf.rsqrt(x) } }
     it("square") { check_gradient(:square, [-2.0, -0.5, 1.5, 3.0]) { |x| tf.square(x) } }
     it("reciprocal") do
       check_gradient(:reciprocal, [0.5, 1.5, -2.0, 4.0]) { |x| tf.reciprocal(x) }

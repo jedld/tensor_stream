@@ -137,7 +137,7 @@ module TensorStream
 
         register_op :rsqrt_grad, no_eval: true do |context, tensor, inputs|
           y, grad = inputs
-          call_vector_op(tensor, :rsqrt_grad, y, grad, context) { |_y, g| 0.5 * g * (_y ** 3) }
+          call_vector_op(tensor, :rsqrt_grad, y, grad, context) { |_y, g| -0.5 * g * (_y ** 3) }
         end
 
         register_op :floor, no_eval: true, buffers: true do |context, _tensor, inputs|
