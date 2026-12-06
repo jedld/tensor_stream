@@ -12,7 +12,7 @@ TensorStream is designed to support various backends with a Pure Ruby and OpenCL
 - Replicates most of the commonly used low-level tensorflow ops (tf.add, tf.constant, tf.placeholder, tf.matmul, tf.sin etc...)
 - Supports auto-differentiation using formal derivation, plus faster tape based reverse mode autodiff (`tape_gradients` / `with_tape`)
 - Eager execution (define-by-run) mode with immediate tensor values, TF2 style
-- Optional Numo::NArray kernels for elementwise ops and matmul (installed automatically when the `numo-narray` gem is present)
+- Optional Numo::NArray kernels for elementwise ops, reductions, matmul, softmax/cross-entropy and bias_add (installed automatically when the `numo-narray` gem is present)
 - Extensible - use your own opcode evaluator (OpenCL and Pure ruby currently supported)
 - wide support - Run on most ruby implementations as well as hardware acceleration on OpenCL supported hardware
 
@@ -480,9 +480,13 @@ On MRI, TensorStream automatically uses [Numo::NArray](https://github.com/Licens
 ```
 bench/math_bench.rb   50-op math chain on 250x250 tensors   0.985s  -> 0.065s
 bench/math_bench.rb   exp on 500x500                        66ms    -> 19ms
+bench/nn_bench.rb     reduce_sum 1000x100                   68ms    -> 11ms
+bench/nn_bench.rb     softmax/log_softmax 1000x100          47ms    -> 14ms
+bench/nn_bench.rb     cross entropy + gradients 1000x100    240ms   -> 60ms
+bench/nn_bench.rb     bias_add 1000x100                     37ms    -> 13ms
 bench/tape_bench.rb   dense layer forward+grad 100x50->10   33ms    -> 15ms
-bench/tape_bench.rb   dense layer forward+grad 200x200->200 323ms   -> 192ms
-bench/eager_bench.rb  adam 20 steps dense net, eager tape   324ms (vs 445ms deferred symbolic)
+bench/tape_bench.rb   dense layer forward+grad 200x200->200 323ms   -> 170ms
+bench/eager_bench.rb  adam 20 steps dense net, eager tape   317ms (vs 464ms deferred symbolic)
 ```
 
 Comparative performance with respect to other ruby libraries have not yet been performed. However it is
