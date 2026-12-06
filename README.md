@@ -33,6 +33,13 @@ and then (without bundler)
 require 'tensor_stream/opencl'
 ```
 
+The opencl evaluator works with the numo-narray fast path (values convert
+at evaluator boundaries) and its full op suite runs in CI against the
+POCL software device, so it can be developed without GPU drivers. Note
+that variable storage and optimizer updates run on the ruby evaluator
+(host side); GPU-resident variable storage is planned. Eager execution
+always evaluates on the ruby evaluator.
+
 OpenCL is basically a requirement for deep learning and image processing tasks as the ruby implementation is too slow even with jit speedups using latest ruby implementations.
 
 OpenCL kernels used by tensorstream can be found in the tensor_stream-opencl gem (under lib/evaluator/opencl/kernels). These are non specific and should work with any device that supports OpenCL including intel GPUs and CPUs, as well as GPUs from Nvidia and AMD.

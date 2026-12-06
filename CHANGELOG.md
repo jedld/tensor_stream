@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `EvaluatorUtils.get_evaluator_classes` memoized the evaluator class list
+  globally on the utility class, so creating one Session with a specific
+  evaluator (e.g. `tf.session(:ruby_evaluator)`) pinned every later
+  Session process-wide. Names now resolve per call and accept `:ruby` /
+  `:opencl` (bare) in addition to `:ruby_evaluator` style names.
+- The eager runtime now explicitly pins the ruby evaluator for its
+  session; eager evaluation never routes through foreign evaluators
+  (OpenCL buffers do not interoperate with the eager value/tape
+  pipeline).
+
 ## [1.3.0] - 2026-12-06
 
 ### Added

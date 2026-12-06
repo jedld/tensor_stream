@@ -33,7 +33,11 @@ module TensorStream
 
     def initialize(graph)
       @graph = graph
-      @session = TensorStream::Session.new
+      # eager evaluation deliberately pins the ruby evaluator: its value
+      # pipeline (numo buffers, tape gradients, Tensor#raw_value) is
+      # ruby-native, and foreign evaluator buffers (OpenCL) do not
+      # interoperate with it
+      @session = TensorStream::Session.new(:ruby)
       @context = nil
     end
 
