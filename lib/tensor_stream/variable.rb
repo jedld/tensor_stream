@@ -53,6 +53,18 @@ module TensorStream
       Evaluator.read_variable(@graph, @name)
     end
 
+    ##
+    # In eager mode variables expose their current stored value;
+    # deferred mode keeps returning the (usually nil) static value.
+    def value
+      if @graph && @graph.executing_eagerly?
+        raw = TensorStream::Evaluator.read_variable(@graph, @name)
+        return TensorStream::Evaluator::NumoBuffer.to_value(raw) if raw
+      end
+
+      @value
+    end
+
     def assign_add(value, name: nil)
       TensorStream.check_data_types(self, value)
       _op(:assign_add, value, data_type: data_type, name: name, var_name: @name)

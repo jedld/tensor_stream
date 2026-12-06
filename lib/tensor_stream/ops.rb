@@ -82,7 +82,7 @@ module TensorStream
 
       tape = TensorStream::Autodiff::Tape.new
       loss_value = (session || TensorStream::Session.default_session).run(loss, feed_dict: feed_dict, tape: tape)
-      [loss_value, tape.gradients(loss.op, wrt.map(&:op), loss_value)]
+      [loss_value, tape.gradients(loss.op, wrt, loss_value)]
     end
 
     ##

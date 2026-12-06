@@ -9,7 +9,17 @@ module TensorStream
 
     attr_reader :graph, :value
     attr_accessor :name, :data_type, :shape, :rank, :native_buffer, :is_const,
-      :internal, :source, :given_name, :outputs, :op
+      :internal, :source, :given_name, :outputs, :op, :raw_value
+
+    ##
+    # Public value representation. For eagerly evaluated ops this
+    # converts the internal buffer representation to nested ruby arrays
+    # on access (deferred-mode tensors keep returning @value).
+    def value
+      return TensorStream::Evaluator::NumoBuffer.to_value(@raw_value) unless @raw_value.nil?
+
+      @value
+    end
 
     def inspect
     end

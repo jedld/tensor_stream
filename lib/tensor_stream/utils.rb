@@ -29,6 +29,38 @@ module TensorStream
     end
 
     ##
+    # Run ops. In eager mode ops are already evaluated: this returns
+    # their public values directly. In deferred mode it runs the default
+    # session, like Session#run.
+    def run(*args)
+      if executing_eagerly?
+        return args.size == 1 ? args.first.value : args.map(&:value)
+      end
+
+      TensorStream::Session.default_session.run(*args)
+    end
+
+    ##
+    # Eager gradient capture: evaluates the block with an
+    # Autodiff::Tape attached to the eager context, recording every
+    # supported op as it executes. Afterwards:
+    #
+    #   TensorStream.with_tape do |tape|
+    #     loss = ...  # normal eager ops
+    #     grads = tape.gradients(loss, [w, b], loss.value)
+    #   end
+    #
+    # Requires eager execution and numo-narray.
+    def with_tape(tape = nil, &block)
+      tape ||= TensorStream::Autodiff::Tape.new
+      graph = TensorStream::Graph.get_default_graph
+      raise "with_tape requires eager execution (TensorStream.enable_eager_execution)" unless graph.executing_eagerly?
+      raise NotImplementedError, "tapes require the numo-narray gem" unless TensorStream::Autodiff.enabled?
+
+      graph.eager_runtime.with_tape(tape, &block)
+    end
+
+    ##
     # List available evaluators + devices in the current local environment
     # Returns:
     # - An array containing the names of those devices
@@ -61,6 +93,18 @@ module TensorStream
                else
                  i_var(dtype || :float32, 0, nil, get_variable_scope, common_options)
                end
+
+      # eager mode initializes variables immediately at creation (no
+      # global_variables_initializer session run needed)
+      if tensor.graph.executing_eagerly?
+        initializer = common_options[:initializer]
+        initializer = initializer.op if initializer.is_a?(TensorStream::Initializer)
+        runtime = tensor.graph.eager_runtime
+        raw = initializer.respond_to?(:op) ? (runtime.raw_value(initializer) || runtime.evaluate!(initializer)) : initializer
+        storage = TensorStream::RubyStorageManager.current_storage_manager
+        storage.assign_value(tensor.graph, tensor.op.options[:var_name] || tensor.name, raw)
+      end
+
       tensor
     end
 

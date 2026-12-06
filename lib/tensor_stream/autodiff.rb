@@ -167,6 +167,7 @@ module TensorStream
         end
 
         wrt.collect do |t|
+          t = t.op if t.is_a?(TensorStream::Tensor)
           grad = accum[t.name]
           if grad.nil?
             raise "no tape gradient path to #{t.name} (unsupported op between #{loss.name} and it)"
@@ -174,7 +175,7 @@ module TensorStream
 
           TensorStream::Evaluator::NumoBuffer.to_value(grad).tap do |v|
             # match the scalar representation of the forward value
-            v = v.first if v.is_a?(Array) && v.size == 1 && t.shape.rank.zero?
+            v = v.first if v.is_a?(Array) && v.size == 1 && t.shape && t.shape.rank.zero?
           end
         end
       end

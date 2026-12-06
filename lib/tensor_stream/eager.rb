@@ -1,0 +1,91 @@
+module TensorStream
+  ##
+  # Eager execution runtime.
+  #
+  # When a graph has eager execution enabled, every operation created
+  # through Graph#add_op! is evaluated immediately against a persistent
+  # evaluator context (values of already-evaluated ops stay cached in the
+  # context, so chained ops never re-evaluate their inputs).
+  #
+  # Evaluated values are kept in the internal buffer representation on
+  # the op (Tensor#raw_value); Tensor#value exposes the public nested
+  # array representation.
+  #
+  # Gradient capture uses the Phase 2 tape: TensorStream.with_tape
+  # attaches an Autodiff::Tape to the eager context, recording every
+  # supported op as it executes.
+  #
+  class EagerRuntime
+    # ops that must not auto-evaluate at creation time:
+    # variable_v2 is a read of storage initialized separately
+    SKIP_EVAL = %i[variable_v2].freeze
+
+    # ops that write variable storage: the cached result of that
+    # variable's read op must be dropped so subsequent reads observe
+    # the new value
+    MUTATING_OPS = [
+      :assign, :assign_add, :assign_sub,
+      :apply_gradient_descent, :apply_momentum, :apply_adadelta, :apply_adagrad,
+      :apply_adam, :apply_rms_prop, :apply_centered_rms_prop,
+    ].freeze
+
+    attr_reader :session
+
+    def initialize(graph)
+      @graph = graph
+      @session = TensorStream::Session.new
+      @context = nil
+    end
+
+    ##
+    # Evaluate a freshly created op; caches the raw result on the node.
+    def evaluate!(op)
+      return if SKIP_EVAL.include?(op.operation)
+
+      runtime_context
+      session.run_in_context(op, @context)
+      raw = @context[op.name]
+      op.raw_value = raw
+      invalidate_reads!(op) if MUTATING_OPS.include?(op.operation)
+      raw
+    end
+
+    ##
+    # Runs the block with the given Autodiff::Tape attached: every op
+    # evaluated during the block is recorded for backprop.
+    def with_tape(tape)
+      runtime_context[:tape] = tape
+      yield tape
+    ensure
+      @context[:tape] = nil if @context
+    end
+
+    # raw cached value of an eagerly evaluated op (nil if not evaluated)
+    def raw_value(op)
+      @context && @context[op.name]
+    end
+
+    private
+
+    def runtime_context
+      @context ||= {
+        _cache: {},
+        _options: {},
+        profile: {step: 0, operations: {}},
+      }
+    end
+
+    # drop cached variable_v2 reads for the variable this op wrote to
+    def invalidate_reads!(op)
+      var_name = op.options[:var_name]
+      if var_name
+        @graph.nodes.each_value do |node|
+          @context.delete(node.name) if node.operation.to_s == "variable_v2" && node.options[:var_name] == var_name
+        end
+      end
+
+      input = op.inputs && op.inputs[0]
+      @context.delete(input.name) if input && input.respond_to?(:operation) && input.operation.to_s == "variable_v2"
+    end
+  end
+end

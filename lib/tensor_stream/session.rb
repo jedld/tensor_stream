@@ -135,6 +135,17 @@ module TensorStream
       end
     end
 
+    ##
+    # Evaluate one op against an externally owned context (eager mode),
+    # returning the raw cached result. The context keeps its value cache
+    # across calls so input ops are never re-evaluated.
+    def run_in_context(op, context)
+      @evaluator_options[:thread_pool] = @thread_pool
+      context[:_cache][:placement] ||= {}
+      run_with_session_context(op.is_a?(Tensor) ? op.op : op, context, {})
+      context[op.name]
+    end
+
     def assign_evaluator(tensor)
       device = @evaluator_classes.map { |klass|
         next nil if tensor.is_a?(Operation) && !klass.ops.include?(tensor.operation.to_sym)

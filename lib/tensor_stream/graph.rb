@@ -25,6 +25,10 @@ module TensorStream
       @random_seed = nil
       @nodes = {}
       @node_keys = []
+      @eager_runtime = nil
+      # reset restores default (deferred) execution so eager state cannot
+      # leak across graphs/specs through the reused default graph object
+      @eager_execution = false
       @collections = {
         :"#{GraphKeys::GLOBAL_VARIABLES}" => [],
         :"#{GraphKeys::TRAINABLE_VARIABLES}" => [],
@@ -154,7 +158,16 @@ module TensorStream
     end
 
     def add_op!(operation, *args)
-      add_op(operation, *args).tap { |node| add_node(node) }
+      raise "Placeholder cannot be used when eager_execution is enabled" if @eager_execution && operation.to_sym == :placeholder
+
+      add_op(operation, *args).tap do |node|
+        add_node(node)
+        eager_runtime.evaluate!(node) if @eager_execution
+      end
+    end
+
+    def eager_runtime
+      @eager_runtime ||= TensorStream::EagerRuntime.new(self)
     end
 
     def set_operation_name(op)
