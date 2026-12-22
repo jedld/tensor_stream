@@ -1,0 +1,2 @@
+-std=gnu17
+-DHAVE_STDBOOL_H=1
