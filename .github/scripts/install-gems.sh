@@ -3,20 +3,29 @@
 # Install the bundle for CI.
 #
 # numo-narray 0.9.2.1 is the final release of the gem. It predates the GCC 14/15
-# switch that turns legacy C constructs into hard errors, so the buffer fast path
-# only compiles when the C dialect is pinned to gnu17.
+# switch that turns legacy C constructs into hard errors (its ndloop.c assigns
+# `void (*)()` to `void (*)(void)` and calls it with arguments, which C23 rejects),
+# so the buffer fast path only compiles with the C dialect pinned below C23.
 #
-# Two mkmf details make this fiddly and are worth knowing before changing the
-# recipes below:
+# Pinning the dialect is not enough on its own though. ruby/internal/config.h of a
+# ruby built by a C23 compiler records that `bool` is a keyword (HAVE__BOOL, and no
+# HAVE_STDBOOL_H), so ruby/internal/stdbool.h takes its "the compiler gives us bool
+# for free" branch. Compile that same ruby's headers with -std=gnu17 and `bool` is
+# not a keyword any more: every ruby header that uses it fails with
+# `unknown type name 'bool'`. -DHAVE_STDBOOL_H=1 sends the shim down the
+# `#include <stdbool.h>` path instead, which is what a pre-C23 dialect needs.
+# That combination is numo-cflags.gcc.
 #
-#   * `--with-cflags=` *replaces* $CFLAGS, so ruby's own cflags (-fPIC, -O2, the
-#     hardening flags) disappear from the compile line.
-#   * `--with-cppflags=` is appended to $CPPFLAGS, which is on the same compile
-#     command, so it can carry -std= without discarding anything. It is therefore
-#     the safer recipe and is tried first.
+# Three mkmf/bundler details are worth knowing before editing the recipes below:
+#
+#   * `--with-cppflags=` appends to $CPPFLAGS, which rides on the same compile
+#     command as $CFLAGS, so a dialect can be set without discarding anything.
+#   * `--with-cflags=` *replaces* $CFLAGS, silently dropping ruby's own cflags
+#     (-fPIC, -O2, the hardening flags). Kept only as a fallback for old mkmfs.
 #   * Bundler splits `build.<gem>` values on whitespace and mkmf ignores bare
-#     `-W...` arguments, so multi-flag values silently lose all but the first
-#     token. Keep every recipe to a single flag.
+#     `-W...` arguments, so a multi-flag value silently ships only its first token.
+#     Anything that needs more than one flag goes through a gcc response file,
+#     which the driver expands and which therefore survives as a single token.
 #
 # If no recipe compiles, the numo group is dropped and the suite runs against the
 # pure ruby evaluator (the evaluator degrades gracefully when numo/narray is
@@ -24,8 +33,11 @@
 # silently skips the tape-gradient specs.
 set -uo pipefail
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 recipes=(
   "--with-cppflags=-std=gnu17"
+  "--with-cppflags=@${here}/numo-cflags.gcc"
   "--with-cflags=-std=gnu17"
   ""
 )
