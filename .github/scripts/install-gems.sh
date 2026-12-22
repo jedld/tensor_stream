@@ -43,6 +43,7 @@ recipes=(
 )
 
 report() {
+  echo "$1"
   echo "$1" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
