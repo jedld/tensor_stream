@@ -66,9 +66,23 @@ gem 'numo-narray'
 ```
 
 TensorStream detects it automatically and falls back to pure ruby when absent.
-On GCC 14+ toolchains, numo-narray 0.9.2.1 needs a legacy C dialect to compile:
+numo-narray 0.9.2.1 is the last release of that gem, and it predates two things
+modern toolchains do, so it needs help to compile:
 
-    bundle config set build.numo-narray "--with-cflags=-std=gnu17"
+- GCC 14/15 reject `void (*)()` assignments and calls with arguments (numo's
+  ndloop does exactly that), so the C dialect has to be pinned below C23.
+- On a ruby *configured* by a C23 compiler (some ruby 3.2 packages), the headers
+  additionally assume `bool` is a keyword, so `-std=gnu17` alone breaks them with
+  `unknown type name 'bool'`.
+
+Both at once:
+
+    printf -- '-std=gnu17\n-DHAVE_STDBOOL_H=1\n' > numo.flags
+    bundle config set build.numo-narray "--with-cppflags=@$(pwd)/numo.flags"
+
+(`--with-cppflags` rather than `--with-cflags`: mkmf *replaces* `$CFLAGS` with the
+latter, silently dropping ruby's own `-fPIC`/`-O2`/hardening flags. Bundler also
+splits build args on whitespace, hence the response file for a two-flag recipe.)
 
 And then execute:
 
